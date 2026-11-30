@@ -1,7 +1,8 @@
 import { SlashCommandBuilder, ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits, Events } from 'discord.js';
 import { isModuleEnabled } from '../core/ModuleManager.js';
-import { db, upsertGuild } from '../core/Database.js';
+import { db, upsertGuild, getGuild } from '../core/Database.js';
 
+const configCommand = new SlashCommandBuilder().setName('ticket-config').setDescription('Ticket-Kategorie konfigurieren').setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels).addChannelOption(o=>o.setName('kategorie').setDescription('Kategorie für Ticketkanäle').addChannelTypes(ChannelType.GuildCategory).setRequired(false));
 const panelCommand = new SlashCommandBuilder().setName('ticket-panel').setDescription('Erstellt ein Ticket-Auswahlmenü').setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels);
 const openTickets = new Set();
 
@@ -11,12 +12,12 @@ function ticketCategory(guildId) {
 }
 export default {
  id:'ticket', name:'Tickets', description:'Private Support-Tickets mit Auswahlmenü und Schließen-Funktion',
- commands:[panelCommand.toJSON()],
+ commands:[panelCommand.toJSON(),configCommand.toJSON()],
  async setup(client) {
   client.on(Events.InteractionCreate, async interaction => {
    try {
     if (!interaction.inGuild()) return;
-    if (interaction.isChatInputCommand() && interaction.commandName==='ticket-panel') {
+    if (interaction.isChatInputCommand() && interaction.commandName==='ticket-config') {\n      if (!isModuleEnabled(interaction.guildId,'ticket')) return interaction.reply({content:'Aktiviere zuerst das Ticket-Modul über /setup.',ephemeral:true});\n      if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) return interaction.reply({content:'Du benötigst „Kanäle verwalten“.',ephemeral:true});\n      upsertGuild(interaction.guildId,interaction.guild.name); const current=getGuild(interaction.guildId); const settings=JSON.parse(current.settings||'{}'); settings.ticketCategoryId=interaction.options.getChannel('kategorie')?.id||null; db.prepare('UPDATE guilds SET settings=? WHERE guild_id=?').run(JSON.stringify(settings),interaction.guildId);\n      return interaction.reply({content:settings.ticketCategoryId?'Ticket-Kategorie gespeichert.':'Ticket-Kategorie entfernt; neue Tickets werden ohne Kategorie erstellt.',ephemeral:true});\n    }\n    if (interaction.isChatInputCommand() && interaction.commandName==='ticket-panel') {
       if (!isModuleEnabled(interaction.guildId,'ticket')) return interaction.reply({content:'Das Ticket-Modul ist auf diesem Server nicht aktiviert. Nutze zuerst /setup.',ephemeral:true});
       if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) return interaction.reply({content:'Du benötigst „Kanäle verwalten“.',ephemeral:true});
       const row=new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId('navaro:ticket:open').setPlaceholder('Ticket-Grund auswählen').addOptions(
