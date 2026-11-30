@@ -30,7 +30,7 @@ client.on('guildDelete', async (guild) => {
   await logGuildLeave(client, guild);
 });
 client.on('interactionCreate', async (interaction) => {
-  if (!interaction.isChatInputCommand()) return;
+  if (!interaction.isChatInputCommand() && !interaction.isStringSelectMenu()) return;
   const { handleCommand } = await import('./src/core/CommandManager.js');
   await handleCommand(client, interaction);
 });
