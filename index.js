@@ -17,8 +17,8 @@ client.once('ready', async () => {
   await applyStartupAvatar(client);
   const types = { Playing: ActivityType.Playing, Watching: ActivityType.Watching, Listening: ActivityType.Listening, Competing: ActivityType.Competing };
   client.user.setPresence({ activities: [{ name: process.env.BOT_STATUS || 'NAVARO Studios | /help', type: types[process.env.BOT_STATUS_TYPE] ?? ActivityType.Watching }], status: 'online' });
-  await registerCommands(client);
   await loadModules(client);
+  await registerCommands(client);
 });
 
 client.on('guildCreate', async (guild) => {
