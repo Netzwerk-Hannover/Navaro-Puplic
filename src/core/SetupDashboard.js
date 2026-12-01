@@ -72,6 +72,12 @@ const roleLabels = {
 
 const clearLabels = {
   ticketCategoryId: 'Ticket-Kategorie entfernen',
+  welcomeChannelId: 'Willkommenskanal entfernen',
+  leaveChannelId: 'Verlassen-Kanal entfernen',
+  auditLogChannelId: 'Server-Logkanal entfernen',
+  modLogChannelId: 'Moderations-Logkanal entfernen',
+  suggestionChannelId: 'Vorschlagskanal entfernen',
+  reportChannelId: 'Meldekanal entfernen',
   verifyPreRoleId: 'Vorrolle entfernen',
   verifyLogChannelId: 'Verifizierungs-Logkanal entfernen',
   suggestionTeamRoleId: 'Vorschlags-Teamrolle entfernen',
@@ -331,11 +337,13 @@ function openModal(interaction, kind, settings) {
     .setCustomId('navaro:setup:submit:' + kind)
     .setTitle(titles[kind]);
 
-  const input = (id, label, value, style = TextInputStyle.Short, required = false, max = 500) =>
-    new ActionRowBuilder().addComponents(
-      new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(style)
-        .setRequired(required).setMaxLength(max).setValue(String(value ?? '').slice(0, max))
-    );
+  const input = (id, label, value, style = TextInputStyle.Short, required = false, max = 500) => {
+    const field = new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(style)
+      .setRequired(required).setMaxLength(max);
+    const text = String(value ?? '').slice(0, max);
+    if (text) field.setValue(text);
+    return new ActionRowBuilder().addComponents(field);
+  };
 
   if (kind === 'welcome') {
     modal.addComponents(input('value', 'Nachricht · {user} und {server} möglich', settings.welcomeMessage, TextInputStyle.Paragraph, true, 1800));
@@ -516,8 +524,10 @@ export async function handleSetupInteraction(interaction) {
     }
     saveSettings(interaction.guildId, interaction.guild.name, settings);
     const pageByKey = {
-      ticketCategoryId: 'ticket', verifyPreRoleId: 'verification', verifyLogChannelId: 'verification',
-      suggestionTeamRoleId: 'suggestions', reportTeamRoleId: 'reports', selfRoles: 'selfroles',
+      ticketCategoryId: 'ticket', welcomeChannelId: 'welcome', leaveChannelId: 'leave',
+      auditLogChannelId: 'logs', modLogChannelId: 'moderation', verifyPreRoleId: 'verification',
+      verifyLogChannelId: 'verification', suggestionTeamRoleId: 'suggestions',
+      suggestionChannelId: 'suggestions', reportTeamRoleId: 'reports', reportChannelId: 'reports', selfRoles: 'selfroles',
       autoRoleId: 'autoroles', tempVoiceTriggerId: 'tempvoice', statsChannelId: 'statistics',
       levelChannelId: 'leveling', birthdayChannelId: 'birthdays'
     };
