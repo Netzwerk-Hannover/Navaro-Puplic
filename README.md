@@ -41,7 +41,9 @@ Die SQLite-Datei liegt standardmäßig unter `./data/navaro.sqlite`. Auf Hosting
 - **XP & Level:** `/rank`, `/level-top`, `/level-config`; XP mit Nachrichten-Cooldown und Rangliste.
 - **Geburtstage:** `/birthday set`, `/birthday remove`, `/birthday list`, `/birthday-config`; Zeitzone und automatische Glückwünsche, ohne das Geburtsjahr zu speichern.
 
-Alle neuen Module müssen zuerst mit `/setup` auf dem jeweiligen Server aktiviert werden. Einstellungen und Daten werden über die Discord-Server-ID getrennt.
+Alle Module werden über den zentralen `/setup`-Befehl aktiviert und konfiguriert. Das Dashboard enthält die Modul-Auswahl und eigene Einstellungsbereiche für Tickets, Willkommen, Verlassen, Logs, Moderation, Verifizierung, Selfroles, Vorschläge, Meldungen, AutoMod, Auto-Rollen, TempVoice, Statistiken, Levelsystem und Geburtstage. Separate Konfigurations-Slash-Commands werden nicht veröffentlicht. Funktionsbefehle wie `/warn`, `/poll`, `/suggest`, `/bug`, `/report` und `/rank` bleiben bestehen.
+
+Beim ersten Beitritt in einen Server erstellt NAVARO einmalig einen schreibgeschützten Kanal `#navaro-readme` mit einer Anleitung, Modulübersicht und den ersten Einrichtungsschritten. Der Kanal wird in der SQLite-Serverkonfiguration markiert und bei Neustarts nicht erneut erstellt. Dafür benötigt der Bot die Berechtigung **Kanäle verwalten**. Einstellungen und Daten werden über die Discord-Server-ID getrennt.
 
 ## Berechtigungen
 
