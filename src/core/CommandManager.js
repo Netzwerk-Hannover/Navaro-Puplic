@@ -160,6 +160,9 @@ export async function handleCommand(client, interaction) {
       if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
         return interaction.reply({ content: 'Du benötigst Administratorrechte.', ephemeral: true });
       }
+      if (getGuild(interaction.guildId)?.locked) {
+        return interaction.reply({ content: 'Dieser Server ist für NAVARO gesperrt. Wende dich an den Bot-Support.', ephemeral: true });
+      }
 
       const page = Number.parseInt(interaction.customId.split(':').at(-1), 10);
       const modules = getModules();
@@ -283,6 +286,9 @@ export async function handleCommand(client, interaction) {
       }
       if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
         return interaction.reply({ content: 'Du benötigst Administratorrechte.', ephemeral: true });
+      }
+      if (getGuild(interaction.guildId)?.locked) {
+        return interaction.reply({ content: 'Dieser Server ist für NAVARO gesperrt. Wende dich an den Bot-Support.', ephemeral: true });
       }
 
       upsertGuild(interaction.guildId, interaction.guild.name);
