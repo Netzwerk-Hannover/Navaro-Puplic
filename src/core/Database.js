@@ -42,6 +42,15 @@ export function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS idx_tickets_guild_user_status
       ON tickets(guild_id, user_id, status);
 
+    CREATE TABLE IF NOT EXISTS ticket_feedback (
+      guild_id TEXT NOT NULL,
+      channel_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (guild_id, channel_id)
+    );
+
     CREATE TABLE IF NOT EXISTS moderation_cases (
       case_id INTEGER PRIMARY KEY AUTOINCREMENT,
       guild_id TEXT NOT NULL,
