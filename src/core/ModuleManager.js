@@ -42,9 +42,12 @@ const CONFIG_ONLY_COMMANDS = new Set([
 ]);
 
 // Server configuration is handled only through the central /setup dashboard.
+export function filterPublicCommands(commands) {
+  return commands.filter(command => !CONFIG_ONLY_COMMANDS.has(command.name));
+}
+
 export function getPublicCommands() {
-  return getModules().flatMap(module => module.commands || [])
-    .filter(command => !CONFIG_ONLY_COMMANDS.has(command.name));
+  return filterPublicCommands(getModules().flatMap(module => module.commands || []));
 }
 
 export function getHiddenConfigCommandNames() {
