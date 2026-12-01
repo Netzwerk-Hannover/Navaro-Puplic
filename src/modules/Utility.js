@@ -51,15 +51,16 @@ export default {
         if(action==='serverinfo'){
           const guild=interaction.guild;
           const owner=await guild.fetchOwner().catch(()=>null);
-          const embed=new EmbedBuilder().setTitle(guild.name).setDescription(`ID: ${guild.id}\nInhaber: ${owner?.user.tag||'Unbekannt'}`)
-            .setThumbnail(guild.iconURL({size:256})||null)
-            .addFields(
-              {name:'Mitglieder',value:String(guild.memberCount),inline:true},
-              {name:'Kanäle',value:String(guild.channels.cache.size),inline:true},
-              {name:'Rollen',value:String(guild.roles.cache.size),inline:true},
-              {name:'Boost-Level',value:String(guild.premiumTier),inline:true},
-              {name:'Erstellt',value:`<t:${Math.floor(guild.createdTimestamp/1000)}:D>`,inline:true}
-            );
+          const embed=new EmbedBuilder().setTitle(guild.name).setDescription(`ID: ${guild.id}\nInhaber: ${owner?.user.tag||'Unbekannt'}`);
+          const icon=guild.iconURL({size:256});
+          if(icon) embed.setThumbnail(icon);
+          embed.addFields(
+            {name:'Mitglieder',value:String(guild.memberCount),inline:true},
+            {name:'Kanäle',value:String(guild.channels.cache.size),inline:true},
+            {name:'Rollen',value:String(guild.roles.cache.size),inline:true},
+            {name:'Boost-Level',value:String(guild.premiumTier),inline:true},
+            {name:'Erstellt',value:`<t:${Math.floor(guild.createdTimestamp/1000)}:D>`,inline:true}
+          );
           return interaction.reply({embeds:[embed],ephemeral:true});
         }
         if(action==='userinfo'||action==='avatar'){
