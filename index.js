@@ -3,7 +3,7 @@ import { Client, GatewayIntentBits, Partials, ActivityType } from 'discord.js';
 import { loadModules } from './src/core/ModuleManager.js';
 import { registerCommands } from './src/core/CommandManager.js';
 import { applyStartupAvatar } from './src/core/Branding.js';
-import { initializeDatabase } from './src/core/Database.js';
+import { initializeDatabase, upsertGuild } from './src/core/Database.js';
 
 const required = ['BOT_TOKEN', 'BOT_CLIENT_ID', 'BOT_OWNER_ID'];
 const missing = required.filter((key) => !process.env[key]);
@@ -30,25 +30,37 @@ const client = new Client({
 });
 
 client.once('ready', async () => {
-  console.log(`[NAVARO] Logged in as ${client.user.tag}`);
-  await applyStartupAvatar(client);
+  try {
+    console.log(`[NAVARO] Logged in as ${client.user.tag}`);
 
-  const activityTypes = {
-    Playing: ActivityType.Playing,
-    Watching: ActivityType.Watching,
-    Listening: ActivityType.Listening,
-    Competing: ActivityType.Competing
-  };
-  client.user.setPresence({
-    activities: [{
-      name: process.env.BOT_STATUS || 'NAVARO Studios | /help',
-      type: activityTypes[process.env.BOT_STATUS_TYPE] ?? ActivityType.Watching
-    }],
-    status: 'online'
-  });
+    // Re-register every currently joined server after restarts without resetting saved settings.
+    for (const guild of client.guilds.cache.values()) {
+      upsertGuild(guild.id, guild.name);
+    }
 
-  await loadModules(client);
-  await registerCommands(client);
+    await applyStartupAvatar(client);
+
+    const activityTypes = {
+      Playing: ActivityType.Playing,
+      Watching: ActivityType.Watching,
+      Listening: ActivityType.Listening,
+      Competing: ActivityType.Competing
+    };
+    client.user.setPresence({
+      activities: [{
+        name: process.env.BOT_STATUS || 'NAVARO Studios | /help',
+        type: activityTypes[process.env.BOT_STATUS_TYPE] ?? ActivityType.Watching
+      }],
+      status: 'online'
+    });
+
+    await loadModules(client);
+    await registerCommands(client);
+    console.log('[NAVARO] Startup completed.');
+  } catch (error) {
+    console.error('[NAVARO] Startup failed:', error);
+    process.exitCode = 1;
+  }
 });
 
 client.on('guildCreate', async (guild) => {
