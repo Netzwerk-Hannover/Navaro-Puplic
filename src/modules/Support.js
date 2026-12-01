@@ -44,7 +44,6 @@ const panelCommand = new SlashCommandBuilder()
 const closeCommand = new SlashCommandBuilder()
   .setName('support-close')
   .setDescription('Schließt eine Support-Anfrage anhand ihrer ID')
-  .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
   .addIntegerOption((option) => option
     .setName('id')
     .setDescription('Support-Anfrage-ID')
@@ -61,7 +60,8 @@ function readSettings(guildId) {
 
 function isStaff(interaction, settings) {
   if (interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) return true;
-  return Boolean(settings.supportTeamRoleId && interaction.member?.roles?.cache?.has(settings.supportTeamRoleId));
+  const roles = interaction.member?.roles;
+  return Boolean(settings.supportTeamRoleId && (roles?.cache?.has(settings.supportTeamRoleId) || (Array.isArray(roles) && roles.includes(settings.supportTeamRoleId))));
 }
 
 function actionsRow() {
