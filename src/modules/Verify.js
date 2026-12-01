@@ -85,6 +85,9 @@ export default {
           if (!validRole(role, botMember)) {
             return interaction.reply({ content: 'Die Verifizierungsrolle darf keine Administratorrechte besitzen und muss unter der höchsten Bot-Rolle liegen.', ephemeral: true });
           }
+          if (unverifiedRole && unverifiedRole.id === role.id) {
+            return interaction.reply({ content: 'Verifizierungsrolle und Unverified-Rolle müssen unterschiedlich sein.', ephemeral: true });
+          }
           if (unverifiedRole && !validRole(unverifiedRole, botMember)) {
             return interaction.reply({ content: 'Die Unverified-Rolle muss unter der höchsten Bot-Rolle liegen und darf keine Administratorrechte besitzen.', ephemeral: true });
           }
