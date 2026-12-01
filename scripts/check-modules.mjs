@@ -32,11 +32,13 @@ const tables = new Set(
   db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(row => row.name)
 );
 for (const table of [
-  'guilds', 'tickets', 'moderation_cases', 'suggestions', 'reports',
+  'guilds', 'tickets', 'ticket_feedback', 'moderation_cases', 'suggestions', 'reports',
   'faq_entries', 'reminders', 'polls', 'giveaways'
 ]) {
   if (!tables.has(table)) throw new Error('Missing database table: ' + table);
 }
+const ticketColumns = new Set(db.prepare('PRAGMA table_info(tickets)').all().map(column => column.name));
+if (!ticketColumns.has('claimed_by')) throw new Error('Missing tickets.claimed_by migration');
 
 const guildA = 'quality-check-a-' + process.pid;
 const guildB = 'quality-check-b-' + process.pid;
