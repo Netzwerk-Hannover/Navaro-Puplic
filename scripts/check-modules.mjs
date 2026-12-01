@@ -1,9 +1,11 @@
 import { readdir } from 'node:fs/promises';
 import { db, getGuild, initializeDatabase, upsertGuild } from '../src/core/Database.js';
-import { isModuleEnabled } from '../src/core/ModuleManager.js';
+import { isModuleEnabled, filterPublicCommands, getHiddenConfigCommandNames } from '../src/core/ModuleManager.js';
+import { handleSetupInteraction } from '../src/core/SetupDashboard.js';
+import { ensureSetupGuide } from '../src/core/SetupGuide.js';
 
 const directory = new URL('../src/modules/', import.meta.url);
-const files = (await readdir(directory)).filter((file) => file.endsWith('.js')).sort();
+const files = (await readdir(directory)).filter(file => file.endsWith('.js')).sort();
 const definitions = [];
 
 for (const file of files) {
@@ -16,16 +18,30 @@ for (const file of files) {
 }
 
 const moduleIds = new Set();
-const commandNames = new Set(['setup', 'help', 'owner']);
+const allModuleCommandNames = new Set();
 for (const module of definitions) {
   if (moduleIds.has(module.id)) throw new Error('Duplicate module ID: ' + module.id);
   moduleIds.add(module.id);
   for (const command of module.commands || []) {
     if (!command?.name) throw new Error('Invalid command definition in module: ' + module.id);
-    if (commandNames.has(command.name)) throw new Error('Duplicate slash command: /' + command.name);
-    commandNames.add(command.name);
+    if (allModuleCommandNames.has(command.name)) throw new Error('Duplicate module slash command: /' + command.name);
+    allModuleCommandNames.add(command.name);
   }
 }
+
+const hiddenConfigCommands = new Set(getHiddenConfigCommandNames());
+const publicCommands = filterPublicCommands(definitions.flatMap(module => module.commands || []));
+const commandNames = new Set(['setup', 'help', 'owner']);
+for (const command of publicCommands) {
+  if (hiddenConfigCommands.has(command.name)) throw new Error('Configuration command leaked into slash command registration: /' + command.name);
+  if (commandNames.has(command.name)) throw new Error('Duplicate public slash command: /' + command.name);
+  commandNames.add(command.name);
+}
+if (!publicCommands.some(command => command.name === 'ticket-panel')) throw new Error('Ticket panel action command is missing');
+if (!publicCommands.some(command => command.name === 'selfrole')) throw new Error('Selfrole panel action command is missing');
+
+if (typeof handleSetupInteraction !== 'function') throw new Error('Unified /setup interaction handler is missing');
+if (typeof ensureSetupGuide !== 'function') throw new Error('One-time README channel handler is missing');
 
 initializeDatabase();
 const tables = new Set(
@@ -58,7 +74,8 @@ try {
 
   console.log(
     'Quality checks passed: ' + definitions.length + ' modules, '
-    + commandNames.size + ' unique slash commands, persistent schema and multi-server module isolation.'
+    + commandNames.size + ' public slash commands, one unified /setup dashboard, '
+    + 'one-time README handler, persistent schema and multi-server module isolation.'
   );
 } finally {
   db.prepare('DELETE FROM guilds WHERE guild_id IN (?, ?)').run(guildA, guildB);
