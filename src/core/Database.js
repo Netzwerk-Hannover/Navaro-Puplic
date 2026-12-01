@@ -115,6 +115,20 @@ export function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS idx_applications_guild_status
       ON applications(guild_id, status, id DESC);
 
+    CREATE TABLE IF NOT EXISTS support_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      request_type TEXT NOT NULL CHECK(request_type IN ('text', 'voice')),
+      channel_id TEXT,
+      status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open', 'closed')),
+      claimed_by TEXT,
+      created_at TEXT NOT NULL,
+      closed_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_support_requests_guild_user_status
+      ON support_requests(guild_id, user_id, status);
+
     CREATE TABLE IF NOT EXISTS application_sessions (
       user_id TEXT PRIMARY KEY,
       guild_id TEXT NOT NULL,
