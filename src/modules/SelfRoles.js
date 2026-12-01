@@ -9,9 +9,7 @@ import {
 import { isModuleEnabled } from '../core/ModuleManager.js';
 import { db, getGuild, upsertGuild } from '../core/Database.js';
 
-const command=new SlashCommandBuilder().setName('selfrole').setDescription('Verwaltet die Selfrole-Auswahl')
-  .addSubcommand(s=>s.setName('add').setDescription('Rolle für Selfroles freigeben').addRoleOption(o=>o.setName('rolle').setDescription('Rolle').setRequired(true)))
-  .addSubcommand(s=>s.setName('remove').setDescription('Rolle aus Selfroles entfernen').addRoleOption(o=>o.setName('rolle').setDescription('Rolle').setRequired(true)))
+const command=new SlashCommandBuilder().setName('selfrole').setDescription('Veröffentlicht das Selfrole-Auswahlmenü')
   .addSubcommand(s=>s.setName('panel').setDescription('Selfrole-Auswahl posten').addIntegerOption(o=>o.setName('seite').setDescription('Seite').setMinValue(1).setRequired(false)));
 
 const restricted=[
@@ -69,7 +67,7 @@ export default {
           }
           roles.sort((a,b)=>b.position-a.position);
           const pages=Math.max(1,Math.ceil(roles.length/25));
-          if(!roles.length) return interaction.reply({content:'Noch keine Rollen freigegeben. Nutze /selfrole add.',ephemeral:true});
+          if(!roles.length) return interaction.reply({content:'Noch keine Rollen freigegeben. Lege die Auswahl in /setup unter Selfroles fest.',ephemeral:true});
           if(page>pages) return interaction.reply({content:`Diese Seite existiert nicht. Verfügbar: 1 bis ${pages}.`,ephemeral:true});
           await interaction.channel.send({
             embeds:[new EmbedBuilder().setTitle('Selfroles').setDescription('Wähle eine Rolle aus. Eine vorhandene Rolle wird entfernt, eine fehlende Rolle wird hinzugefügt.').setFooter({text:`Seite ${page}/${pages}`})],

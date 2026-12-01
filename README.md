@@ -16,32 +16,34 @@ Die SQLite-Datei liegt standardmäßig unter `./data/navaro.sqlite`. Auf Hosting
 
 ## Vorhandene Module
 
-- **Tickets:** privater Ticketkanal, Auswahlgrund, Team-/Moderatorrechte und Schließen.
+- **Tickets:** privater Ticketkanal, Auswahlgrund, Team-/Moderatorrechte und Schließen. Teamrolle, Kategorie und Transkriptkanal stellst du unter /setup ein.
 - **Willkommen:** konfigurierbare Begrüßung mit `{user}` und `{server}`.
 - **Verlassen:** konfigurierbare Nachricht beim Verlassen eines Mitglieds.
 
 ## Neue allgemeine Module
 
-- **Moderation:** `/warn`, `/warnings`, `/timeout`, `/untimeout`, `/kick`, `/ban`, `/unban`, `/purge`, `/modlog`. Mit Fallnummern und Moderationsprotokoll.
-- **Server-Logs:** Mitglieder, gelöschte/bearbeitete Nachrichten, Rollen, Kanäle und Voice. Nachrichteninhalte sind standardmäßig aus.
-- **Verifizierung:** `/verify-config`, `/verify-panel`; konfigurierbare Rollenvergabe.
-- **Selfroles:** `/selfrole add`, `/selfrole remove`, `/selfrole panel`; Allowlist und Rollen-Hierarchie-Schutz.
-- **Vorschläge:** `/suggest`, `/suggestion-config`, `/suggestion-status`; Abstimmungsreaktionen und Diskussions-Threads.
-- **Meldungen:** `/bug`, `/report`, `/report-config`, `/report-status`; Team-Benachrichtigung und Threads.
+- **Moderation:** `/warn`, `/warnings`, `/timeout`, `/untimeout`, `/kick`, `/ban`, `/unban`, `/purge`. Mit Fallnummern und Moderationsprotokoll; der Logkanal wird unter /setup festgelegt.
+- **Server-Logs:** Mitglieder, gelöschte/bearbeitete Nachrichten, Rollen, Kanäle und Voice. Nachrichteninhalte sind standardmäßig aus; Kanal und Inhaltsschalter liegen unter /setup.
+- **Verifizierung:** `/verify-panel`; Zielrolle, optionale Vorrolle und Logkanal werden unter /setup festgelegt.
+- **Selfroles:** `/selfrole panel`; die Rollen-Allowlist wird unter /setup gepflegt und gegen gefährliche Rollen sowie die Bot-Rollenhierarchie geprüft.
+- **Vorschläge:** `/suggest`, `/suggestion-status`; Vorschlagskanal und optionale Teamrolle werden unter /setup festgelegt. Mit Abstimmungsreaktionen und Diskussions-Threads.
+- **Meldungen:** `/bug`, `/report`, `/report-status`; Meldekanal und Teamrolle werden unter /setup festgelegt. Mit Team-Benachrichtigung und Threads.
 - **FAQ:** `/faq add`, `/faq remove`, `/faq search`, `/faq list`.
 - **Umfragen:** `/poll` und `/poll-close`; bis zu fünf Antwortmöglichkeiten, automatisches Ende und Auswertung.
 - **Ankündigungen:** `/announce`; Zielkanal, Titel, Text, optionale Rollen-Erwähnung und Bild.
-- **Auto-Rollen:** `/autorole set`, `/autorole remove`; sichere Rolle für neue Mitglieder.
+- **Auto-Rollen:** sichere Rolle für neue Mitglieder, zentral unter /setup festgelegt.
 - **Erinnerungen:** `/remind`, `/reminders`, `/reminder-cancel`; private DM-Erinnerungen mit Speicherung.
 - **Gewinnspiele:** `/giveaway start`, `/giveaway end`; Reaktionsbeitritt und automatische Auslosung.
 - **Info & Utility:** `/ping`, `/serverinfo`, `/userinfo`, `/avatar`, `/roleinfo`, `/botinfo`, `/invite`.
-- **AutoMod:** `/automod-config`; Filter für Einladungen, Links, Erwähnungsspam, Spam und Blockwörter.
-- **Temporäre Voice-Kanäle:** `/tempvoice-config`, `/tempvoice-disable`; Räume automatisch erstellen und leere Räume löschen.
-- **Serverstatistik:** `/stats-config`; zählt Mitglieder, Bots, Menschen und Boosts über einen Voice-Kanalnamen.
-- **XP & Level:** `/rank`, `/level-top`, `/level-config`; XP mit Nachrichten-Cooldown und Rangliste.
-- **Geburtstage:** `/birthday set`, `/birthday remove`, `/birthday list`, `/birthday-config`; Zeitzone und automatische Glückwünsche, ohne das Geburtsjahr zu speichern.
+- **AutoMod:** Filter für Einladungen, Links, Erwähnungsspam, Spam und Blockwörter; alle Filter werden unter /setup verwaltet.
+- **Temporäre Voice-Kanäle:** Startkanal unter /setup festlegen; Räume werden automatisch erstellt und leere Räume gelöscht.
+- **Serverstatistik:** zählt Mitglieder, Bots, Menschen und Boosts über einen Voice-Kanalnamen; Kanal und Namensvorlage unter /setup.
+- **XP & Level:** `/rank`, `/level-top`; XP mit Nachrichten-Cooldown und Rangliste. Levelaufstiegs-Kanal unter /setup.
+- **Geburtstage:** `/birthday set`, `/birthday remove`, `/birthday list`; Zeitzone, Zielkanal und automatische Glückwünsche werden unter /setup eingerichtet. Das Geburtsjahr wird nicht gespeichert.
 
-Alle neuen Module müssen zuerst mit `/setup` auf dem jeweiligen Server aktiviert werden. Einstellungen und Daten werden über die Discord-Server-ID getrennt.
+Alle Module werden über den zentralen `/setup`-Befehl aktiviert und konfiguriert. Das Dashboard enthält die Modul-Auswahl und eigene Einstellungsbereiche für Tickets, Willkommen, Verlassen, Logs, Moderation, Verifizierung, Selfroles, Vorschläge, Meldungen, AutoMod, Auto-Rollen, TempVoice, Statistiken, Levelsystem und Geburtstage. Separate Konfigurations-Slash-Commands werden nicht veröffentlicht. Funktionsbefehle wie `/warn`, `/poll`, `/suggest`, `/bug`, `/report` und `/rank` bleiben bestehen.
+
+Beim ersten Beitritt in einen Server erstellt NAVARO einmalig einen schreibgeschützten Kanal `#navaro-readme` mit einer Anleitung, Modulübersicht und den ersten Einrichtungsschritten. Der Kanal wird in der SQLite-Serverkonfiguration markiert und bei Neustarts nicht erneut erstellt. Dafür benötigt der Bot die Berechtigung **Kanäle verwalten**. Einstellungen und Daten werden über die Discord-Server-ID getrennt.
 
 ## Berechtigungen
 

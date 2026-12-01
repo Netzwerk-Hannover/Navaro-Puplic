@@ -65,7 +65,7 @@ export default {
         }
 
         const settings=settingsFor(interaction.guildId);
-        if(!settings.reportChannelId) return interaction.reply({content:'Das Team muss zuerst /report-config einrichten.',ephemeral:true});
+        if(!settings.reportChannelId) return interaction.reply({content:'Das Team muss zuerst /setup unter Meldungen einrichten.',ephemeral:true});
         const target=await interaction.guild.channels.fetch(settings.reportChannelId).catch(()=>null);
         if(!target?.isTextBased()||typeof target.send!=='function') return interaction.reply({content:'Der Meldekanal ist nicht verfügbar.',ephemeral:true});
         await interaction.deferReply({ephemeral:true});

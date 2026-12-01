@@ -59,7 +59,7 @@ export default {
           return interaction.reply({content:`Vorschlag #${id}: ${labels[next]}.`,ephemeral:true});
         }
         const settings=settingsFor(interaction.guildId);
-        if(!settings.suggestionChannelId) return interaction.reply({content:'Das Team muss zuerst /suggestion-config einrichten.',ephemeral:true});
+        if(!settings.suggestionChannelId) return interaction.reply({content:'Das Team muss zuerst /setup unter Vorschläge einrichten.',ephemeral:true});
         const channel=await interaction.guild.channels.fetch(settings.suggestionChannelId).catch(()=>null);
         if(!channel?.isTextBased()||typeof channel.send!=='function') return interaction.reply({content:'Der Vorschlagskanal ist nicht verfügbar.',ephemeral:true});
         await interaction.deferReply({ephemeral:true});

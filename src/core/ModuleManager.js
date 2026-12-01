@@ -34,6 +34,26 @@ export function getModules() {
   return [...modules.values()];
 }
 
+const CONFIG_ONLY_COMMANDS = new Set([
+  'ticket-config', 'welcome-config', 'leave-config', 'modlog', 'logs-config',
+  'verify-config', 'suggestion-config', 'report-config', 'automod-config',
+  'autorole', 'tempvoice-config', 'tempvoice-disable', 'stats-config',
+  'level-config', 'birthday-config'
+]);
+
+// Server configuration is handled only through the central /setup dashboard.
+export function filterPublicCommands(commands) {
+  return commands.filter(command => !CONFIG_ONLY_COMMANDS.has(command.name));
+}
+
+export function getPublicCommands() {
+  return filterPublicCommands(getModules().flatMap(module => module.commands || []));
+}
+
+export function getHiddenConfigCommandNames() {
+  return [...CONFIG_ONLY_COMMANDS];
+}
+
 export function isModuleEnabled(guildId, moduleId) {
   if (!guildId || !moduleId) return false;
 
