@@ -128,9 +128,9 @@ async function createTranscript(channel) {
 }
 
 async function sendTranscript(guild, settings, ticket, channel) {
-  if (!settings.ticketLogChannelId) return;
+  if (!settings.ticketLogChannelId) return false;
   const logChannel = await guild.channels.fetch(settings.ticketLogChannelId).catch(() => null);
-  if (!logChannel?.isTextBased() || typeof logChannel.send !== 'function') return;
+  if (!logChannel?.isTextBased() || typeof logChannel.send !== 'function') return false;
 
   const transcript = await createTranscript(channel);
   const embed = createGuildEmbed(guild.id, {
@@ -140,6 +140,7 @@ async function sendTranscript(guild, settings, ticket, channel) {
   });
 
   await logChannel.send({ embeds: [embed], files: [transcript] });
+  return true;
 }
 
 export default {
@@ -422,17 +423,19 @@ export default {
           }
 
           await interaction.deferReply({ ephemeral: true });
+          await interaction.channel.permissionOverwrites.edit(ticket.user_id, {
+            SendMessages: false
+          });
+
+          let transcriptSent = false;
           try {
-            await sendTranscript(interaction.guild, settings, ticket, interaction.channel);
+            transcriptSent = await sendTranscript(interaction.guild, settings, ticket, interaction.channel) === true;
           } catch (error) {
             console.error('[NAVARO] Ticket transcript failed:', error);
           }
 
           db.prepare("UPDATE tickets SET status = 'closed', closed_at = ? WHERE channel_id = ?")
             .run(new Date().toISOString(), interaction.channelId);
-          await interaction.channel.permissionOverwrites.edit(ticket.user_id, {
-            SendMessages: false
-          }).catch((error) => console.error('[NAVARO] Ticket permission update failed:', error));
 
           await interaction.message.edit({ components: [ticketActions(true)] }).catch(() => {});
           await interaction.channel.send({
@@ -449,7 +452,9 @@ export default {
             })],
             components: [ticketFeedbackRow()]
           });
-          return interaction.editReply({ content: 'Ticket geschlossen. Das Transkript wurde protokolliert. Eine Bewertung ist optional.' });
+          return interaction.editReply({ content: transcriptSent
+            ? 'Ticket geschlossen. Das Transkript wurde gespeichert. Eine Bewertung ist optional.'
+            : 'Ticket geschlossen. Das Transkript konnte nicht gespeichert werden. Eine Bewertung ist optional.' });
         }
 
         if (action === 'navaro:ticket:reopen') {
@@ -460,13 +465,13 @@ export default {
             return interaction.reply({ content: 'Nur der Ticket-Ersteller oder das Ticket-Team darf wieder öffnen.', ephemeral: true });
           }
 
-          db.prepare("UPDATE tickets SET status = 'open', closed_at = NULL WHERE channel_id = ?")
-            .run(interaction.channelId);
           await interaction.channel.permissionOverwrites.edit(ticket.user_id, {
             ViewChannel: true,
             SendMessages: true,
             ReadMessageHistory: true
           });
+          db.prepare("UPDATE tickets SET status = 'open', closed_at = NULL WHERE channel_id = ?")
+            .run(interaction.channelId);
           await interaction.message.edit({ components: [ticketActions(false)] });
           return interaction.reply({
             content: `Ticket wurde von <@${interaction.user.id}> wieder geöffnet.`,
