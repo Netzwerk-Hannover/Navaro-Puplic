@@ -28,6 +28,30 @@ const modulesCommand = new SlashCommandBuilder()
   .setName('modules')
   .setDescription('Zeigt aktivierte und verfügbare Module');
 
+const pingCommand = new SlashCommandBuilder()
+  .setName('ping')
+  .setDescription('Zeigt die aktuelle Bot-Latenz');
+
+const inviteCommand = new SlashCommandBuilder()
+  .setName('invite')
+  .setDescription('Zeigt den Einladungslink für deinen Discord-Server');
+
+const botInfoCommand = new SlashCommandBuilder()
+  .setName('botinfo')
+  .setDescription('Zeigt Informationen über NAVARO Studios');
+
+const serverInfoCommand = new SlashCommandBuilder()
+  .setName('serverinfo')
+  .setDescription('Zeigt Informationen über diesen Discord-Server');
+
+const userInfoCommand = new SlashCommandBuilder()
+  .setName('userinfo')
+  .setDescription('Zeigt Informationen über ein Mitglied')
+  .addUserOption((option) => option
+    .setName('nutzer')
+    .setDescription('Mitglied')
+    .setRequired(false));
+
 const design = new SlashCommandBuilder()
   .setName('design')
   .setDescription('Serverindividuelles Embed-Design')
@@ -124,6 +148,14 @@ function setupRow(page, modules, enabled) {
   return new ActionRowBuilder().addComponents(menu);
 }
 
+function formatUptime(milliseconds) {
+  const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  return [days ? days + 'd' : null, hours ? hours + 'h' : null, minutes + 'm'].filter(Boolean).join(' ');
+}
+
 function moduleSummary(modules, enabled) {
   if (!modules.length) return 'Es sind noch keine Module geladen.';
   return modules.map((module) => {
@@ -140,6 +172,11 @@ export async function registerCommands(client) {
     setup.toJSON(),
     help.toJSON(),
     modulesCommand.toJSON(),
+    pingCommand.toJSON(),
+    inviteCommand.toJSON(),
+    botInfoCommand.toJSON(),
+    serverInfoCommand.toJSON(),
+    userInfoCommand.toJSON(),
     design.toJSON(),
     owner.toJSON(),
     ...moduleCommands
@@ -205,6 +242,81 @@ export async function handleCommand(client, interaction) {
       const embed = createGuildEmbed(interaction.guildId, {
         title: 'NAVARO Studios · Hilfe',
         description: `Nutze /setup zur Einrichtung und /modules für den Modulstatus.\n\n${body}`
+      });
+      return interaction.reply({ embeds: [embed], ephemeral: true });
+    }
+
+    if (interaction.commandName === 'ping') {
+      const latency = Math.max(0, Math.round(client.ws.ping));
+      return interaction.reply({
+        embeds: [createGuildEmbed(interaction.guildId, {
+          title: 'NAVARO · Verbindung',
+          description: `WebSocket-Latenz: **${latency} ms**`
+        })],
+        ephemeral: true
+      });
+    }
+
+    if (interaction.commandName === 'invite') {
+      const inviteUrl = client.generateInvite({ scopes: ['bot', 'applications.commands'] });
+      return interaction.reply({
+        content: `Hier kannst du NAVARO Studios zu deinem Server hinzufügen:\n${inviteUrl}`,
+        ephemeral: true
+      });
+    }
+
+    if (interaction.commandName === 'botinfo') {
+      const embed = createGuildEmbed(interaction.guildId, {
+        title: 'NAVARO Studios · Bot-Informationen',
+        description: 'Modularer Discord-Bot für Community-, Support-, Moderations- und Roleplay-Server.',
+        thumbnail: client.user.displayAvatarURL({ extension: 'png', size: 256 }),
+        fields: [
+          { name: 'Server', value: client.guilds.cache.size.toLocaleString('de-DE'), inline: true },
+          { name: 'WebSocket', value: Math.round(client.ws.ping) + ' ms', inline: true },
+          { name: 'Laufzeit', value: formatUptime(client.uptime || 0), inline: true },
+          { name: 'Node.js', value: process.version, inline: true },
+          { name: 'Version', value: '1.0.0', inline: true }
+        ]
+      });
+      return interaction.reply({ embeds: [embed], ephemeral: true });
+    }
+
+    if (interaction.commandName === 'serverinfo') {
+      if (!interaction.inGuild()) {
+        return interaction.reply({ content: 'Dieser Befehl muss auf einem Server genutzt werden.', ephemeral: true });
+      }
+      const guild = interaction.guild;
+      const ownerMember = await guild.fetchOwner().catch(() => null);
+      const embed = createGuildEmbed(guild.id, {
+        title: guild.name,
+        description: `Server-ID: ${guild.id}\nInhaber: ${ownerMember ? ownerMember.user.tag : 'Unbekannt'}`,
+        thumbnail: guild.iconURL({ extension: 'png', size: 256 }) || undefined,
+        fields: [
+          { name: 'Mitglieder', value: guild.memberCount.toLocaleString('de-DE'), inline: true },
+          { name: 'Kanäle', value: guild.channels.cache.size.toLocaleString('de-DE'), inline: true },
+          { name: 'Rollen', value: guild.roles.cache.size.toLocaleString('de-DE'), inline: true },
+          { name: 'Boost-Level', value: String(guild.premiumTier), inline: true },
+          { name: 'Erstellt', value: `<t:${Math.floor(guild.createdTimestamp / 1000)}:D>`, inline: true }
+        ]
+      });
+      return interaction.reply({ embeds: [embed], ephemeral: true });
+    }
+
+    if (interaction.commandName === 'userinfo') {
+      if (!interaction.inGuild()) {
+        return interaction.reply({ content: 'Dieser Befehl muss auf einem Server genutzt werden.', ephemeral: true });
+      }
+      const user = interaction.options.getUser('nutzer') || interaction.user;
+      const member = await interaction.guild.members.fetch(user.id).catch(() => null);
+      const embed = createGuildEmbed(interaction.guildId, {
+        title: 'Mitgliedsinformationen',
+        description: `Nutzer: <@${user.id}>\nID: ${user.id}`,
+        thumbnail: user.displayAvatarURL({ extension: 'png', size: 256 }),
+        fields: [
+          { name: 'Konto erstellt', value: `<t:${Math.floor(user.createdTimestamp / 1000)}:D>`, inline: true },
+          { name: 'Serverbeitritt', value: member?.joinedTimestamp ? `<t:${Math.floor(member.joinedTimestamp / 1000)}:D>` : 'Kein Servermitglied', inline: true },
+          { name: 'Rollen', value: member ? String(Math.max(0, member.roles.cache.size - 1)) : '—', inline: true }
+        ]
       });
       return interaction.reply({ embeds: [embed], ephemeral: true });
     }
