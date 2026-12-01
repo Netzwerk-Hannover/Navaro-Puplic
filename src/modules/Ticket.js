@@ -61,6 +61,22 @@ function isStaff(interaction, settings) {
   return Boolean(settings.ticketStaffRoleId && (roles?.cache?.has(settings.ticketStaffRoleId) || (Array.isArray(roles) && roles.includes(settings.ticketStaffRoleId))));
 }
 
+function ticketFeedbackRow() {
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId('navaro:ticket:feedback')
+    .setPlaceholder('Wie war dein Support?')
+    .setMinValues(1)
+    .setMaxValues(1)
+    .addOptions(
+      { label: '1 Stern · Unzufrieden', value: '1' },
+      { label: '2 Sterne', value: '2' },
+      { label: '3 Sterne · In Ordnung', value: '3' },
+      { label: '4 Sterne', value: '4' },
+      { label: '5 Sterne · Sehr zufrieden', value: '5' }
+    );
+  return new ActionRowBuilder().addComponents(menu);
+}
+
 function ticketActions(closed = false) {
   const row = new ActionRowBuilder();
   if (!closed) {
@@ -212,6 +228,52 @@ export default {
             components: [new ActionRowBuilder().addComponents(menu)]
           });
           return interaction.reply({ content: 'Das Ticket-Panel wurde erstellt.', ephemeral: true });
+        }
+
+        if (interaction.isStringSelectMenu() && interaction.customId === 'navaro:ticket:feedback') {
+          if (!isModuleEnabled(interaction.guildId, 'ticket')) {
+            return interaction.reply({ content: 'Das Ticket-Modul ist nicht aktiviert.', ephemeral: true });
+          }
+          const ticket = db.prepare(
+            'SELECT * FROM tickets WHERE guild_id = ? AND channel_id = ? ORDER BY id DESC LIMIT 1'
+          ).get(interaction.guildId, interaction.channelId);
+          if (!ticket || ticket.status !== 'closed') {
+            return interaction.reply({ content: 'Eine Bewertung ist erst nach dem Schließen des Tickets möglich.', ephemeral: true });
+          }
+          if (ticket.user_id !== interaction.user.id) {
+            return interaction.reply({ content: 'Nur der Ersteller dieses Tickets kann die Bewertung abgeben.', ephemeral: true });
+          }
+
+          const rating = Number.parseInt(interaction.values[0], 10);
+          if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+            return interaction.reply({ content: 'Diese Bewertung ist ungültig.', ephemeral: true });
+          }
+          db.prepare(`
+            INSERT INTO ticket_feedback (guild_id, channel_id, user_id, rating, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(guild_id, channel_id) DO UPDATE SET
+              rating = excluded.rating,
+              created_at = excluded.created_at
+          `).run(interaction.guildId, interaction.channelId, interaction.user.id, rating, new Date().toISOString());
+
+          const settings = readGuildSettings(interaction.guildId);
+          if (settings.ticketLogChannelId) {
+            const logChannel = await interaction.guild.channels.fetch(settings.ticketLogChannelId).catch(() => null);
+            if (logChannel?.isTextBased() && typeof logChannel.send === 'function') {
+              await logChannel.send({
+                embeds: [createGuildEmbed(interaction.guildId, {
+                  title: 'Ticketbewertung erhalten',
+                  description: `Ticket: <#${interaction.channelId}>\nErsteller: <@${ticket.user_id}>\nBewertung: **${rating}/5 Sternen**`
+                })]
+              }).catch((error) => console.error('[NAVARO] Ticket feedback log failed:', error));
+            }
+          }
+
+          return interaction.update({
+            content: 'Danke für deine Bewertung!',
+            embeds: interaction.message.embeds,
+            components: []
+          });
         }
 
         if (interaction.isStringSelectMenu() && interaction.customId === 'navaro:ticket:open') {
@@ -380,7 +442,14 @@ export default {
             })],
             allowedMentions: { users: [interaction.user.id] }
           });
-          return interaction.editReply({ content: 'Ticket geschlossen. Das Transkript wurde, sofern konfiguriert, protokolliert.' });
+          await interaction.channel.send({
+            embeds: [createGuildEmbed(interaction.guildId, {
+              title: 'Wie war dein Support?',
+              description: 'Bewerte deine Support-Erfahrung mit einer Auswahl von 1 bis 5 Sternen.'
+            })],
+            components: [ticketFeedbackRow()]
+          });
+          return interaction.editReply({ content: 'Ticket geschlossen. Das Transkript wurde protokolliert. Eine Bewertung ist optional.' });
         }
 
         if (action === 'navaro:ticket:reopen') {
