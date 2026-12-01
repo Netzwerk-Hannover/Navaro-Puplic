@@ -55,7 +55,7 @@ export default {
         if(interaction.isChatInputCommand() && interaction.commandName==='verify-panel'){
           if(!isModuleEnabled(interaction.guildId,'verification')) return interaction.reply({content:'Das Verifizierungsmodul ist nicht aktiviert.',ephemeral:true});
           if(!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) return interaction.reply({content:'Du benötigst „Kanäle verwalten“.',ephemeral:true});
-          if(!readSettings(interaction.guildId).verifyRoleId) return interaction.reply({content:'Konfiguriere zuerst /verify-config.',ephemeral:true});
+          if(!readSettings(interaction.guildId).verifyRoleId) return interaction.reply({content:'Konfiguriere zuerst /setup unter Verifizierung.',ephemeral:true});
           const embed=new EmbedBuilder().setTitle('Server-Verifizierung').setDescription('Bestätige, dass du die Serverregeln gelesen hast. Danach erhältst du Zugriff auf den Server.');
           const row=new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('navaro:verify:confirm').setLabel('Jetzt verifizieren').setStyle(ButtonStyle.Success));
           await interaction.channel.send({embeds:[embed],components:[row]});
