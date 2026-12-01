@@ -164,6 +164,62 @@ export function initializeDatabase() {
       created_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS economy_accounts (
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      balance INTEGER NOT NULL DEFAULT 0 CHECK(balance >= 0),
+      last_daily TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (guild_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS economy_shop_items (
+      guild_id TEXT NOT NULL,
+      item_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL,
+      cost INTEGER NOT NULL CHECK(cost > 0),
+      role_id TEXT,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (guild_id, item_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS economy_inventory (
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      item_id TEXT NOT NULL,
+      quantity INTEGER NOT NULL DEFAULT 0 CHECK(quantity >= 0),
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (guild_id, user_id, item_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS economy_transactions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      action TEXT NOT NULL,
+      amount INTEGER NOT NULL,
+      item_id TEXT,
+      actor_id TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_economy_transactions_guild_user
+      ON economy_transactions(guild_id, user_id, id DESC);
+
+    CREATE TABLE IF NOT EXISTS member_stats (
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      total_xp INTEGER NOT NULL DEFAULT 0 CHECK(total_xp >= 0),
+      level INTEGER NOT NULL DEFAULT 0 CHECK(level >= 0),
+      messages INTEGER NOT NULL DEFAULT 0 CHECK(messages >= 0),
+      last_xp_at TEXT,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (guild_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_member_stats_leaderboard
+      ON member_stats(guild_id, total_xp DESC);
+
   `);
 
   // Additive migration: preserve existing ticket records while enabling claims.
