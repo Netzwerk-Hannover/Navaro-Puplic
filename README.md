@@ -38,6 +38,8 @@ Die SQLite-Datei liegt standardmäßig unter `./data/navaro.sqlite`. Auf Hosting
 - **AutoMod:** `/automod-config`; Filter für Einladungen, Links, Erwähnungsspam, Spam und Blockwörter.
 - **Temporäre Voice-Kanäle:** `/tempvoice-config`, `/tempvoice-disable`; Räume automatisch erstellen und leere Räume löschen.
 - **Serverstatistik:** `/stats-config`; zählt Mitglieder, Bots, Menschen und Boosts über einen Voice-Kanalnamen.
+- **XP & Level:** `/rank`, `/level-top`, `/level-config`; XP mit Nachrichten-Cooldown und Rangliste.
+- **Geburtstage:** `/birthday set`, `/birthday remove`, `/birthday list`, `/birthday-config`; Zeitzone und automatische Glückwünsche, ohne das Geburtsjahr zu speichern.
 
 Alle neuen Module müssen zuerst mit `/setup` auf dem jeweiligen Server aktiviert werden. Einstellungen und Daten werden über die Discord-Server-ID getrennt.
 
