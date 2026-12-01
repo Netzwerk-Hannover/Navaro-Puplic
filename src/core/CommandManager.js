@@ -56,6 +56,14 @@ const design = new SlashCommandBuilder()
       .setDescription('Zeitstempel anzeigen')
       .setRequired(true)))
   .addSubcommand((subcommand) => subcommand
+    .setName('thumbnail')
+    .setDescription('Standard-Thumbnail setzen oder entfernen')
+    .addStringOption((option) => option.setName('url').setDescription('HTTPS-Bildadresse oder off').setMaxLength(500).setRequired(true)))
+  .addSubcommand((subcommand) => subcommand
+    .setName('banner')
+    .setDescription('Standard-Banner setzen oder entfernen')
+    .addStringOption((option) => option.setName('url').setDescription('HTTPS-Bildadresse oder off').setMaxLength(500).setRequired(true)))
+  .addSubcommand((subcommand) => subcommand
     .setName('preview')
     .setDescription('Zeigt eine Vorschau des aktuellen Designs'));
 
@@ -269,12 +277,39 @@ export async function handleCommand(client, interaction) {
         });
       }
 
+      if (subcommand === 'thumbnail' || subcommand === 'banner') {
+        const value = interaction.options.getString('url', true).trim();
+        const key = subcommand === 'thumbnail' ? 'thumbnail' : 'image';
+        if (value.toLowerCase() === 'off') {
+          delete settings.design[key];
+        } else {
+          let parsed;
+          try { parsed = new URL(value); } catch {
+            return interaction.reply({ content: 'Die Bildadresse ist ungültig. Nutze eine HTTPS-Adresse oder off.', ephemeral: true });
+          }
+          if (parsed.protocol !== 'https:') {
+            return interaction.reply({ content: 'Aus Sicherheitsgründen sind nur HTTPS-Bildadressen erlaubt.', ephemeral: true });
+          }
+          settings.design[key] = value;
+        }
+        db.prepare('UPDATE guilds SET settings = ? WHERE guild_id = ?')
+          .run(JSON.stringify(settings), interaction.guildId);
+        return interaction.reply({
+          content: value.toLowerCase() === 'off'
+            ? (subcommand === 'thumbnail' ? 'Das Standard-Thumbnail wurde entfernt.' : 'Das Standard-Banner wurde entfernt.')
+            : (subcommand === 'thumbnail' ? 'Das Standard-Thumbnail wurde gespeichert.' : 'Das Standard-Banner wurde gespeichert.'),
+          ephemeral: true
+        });
+      }
+
       const embed = createGuildEmbed(interaction.guildId, {
         title: 'Design-Vorschau',
         description: 'So sehen die zentral gestalteten NAVARO-Embeds auf diesem Server aus.',
         fields: [
           { name: 'Farbe', value: settings.design.colorEnabled === false ? 'Deaktiviert' : (settings.design.color || process.env.DEFAULT_EMBED_COLOR || '#005aff'), inline: true },
-          { name: 'Zeitstempel', value: settings.design.timestamp === false ? 'Deaktiviert' : 'Aktiviert', inline: true }
+          { name: 'Zeitstempel', value: settings.design.timestamp === false ? 'Deaktiviert' : 'Aktiviert', inline: true },
+          { name: 'Thumbnail', value: settings.design.thumbnail ? 'Konfiguriert' : 'Nicht gesetzt', inline: true },
+          { name: 'Banner', value: settings.design.image ? 'Konfiguriert' : 'Nicht gesetzt', inline: true }
         ]
       });
       return interaction.reply({ embeds: [embed], ephemeral: true });
