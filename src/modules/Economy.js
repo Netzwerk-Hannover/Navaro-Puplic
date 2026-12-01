@@ -112,6 +112,8 @@ function coinsEmbed(guildId, title, description, fields = []) {
   return createGuildEmbed(guildId, { title, description, fields });
 }
 
+const purchaseLocks = new Set();
+
 export default {
   id: 'economy',
   name: 'Währung & Shop',
@@ -318,59 +320,69 @@ export default {
               .get(guildId, itemId);
             if (!item) return interaction.reply({ content: 'Dieser Shop-Artikel existiert nicht.', ephemeral: true });
 
-            const account = ensureAccount(guildId, interaction.user.id);
-            if (account.balance < item.cost) {
-              return interaction.reply({ content: `Du benötigst ${(item.cost - account.balance).toLocaleString('de-DE')} weitere Coins.`, ephemeral: true });
+            const purchaseKey = `${guildId}:${interaction.user.id}:${item.item_id}`;
+            if (purchaseLocks.has(purchaseKey)) {
+              return interaction.reply({ content: 'Dieser Kauf wird bereits verarbeitet. Bitte warte einen Moment.', ephemeral: true });
             }
-
-            let role = null;
-            if (item.role_id) {
-              role = await interaction.guild.roles.fetch(item.role_id).catch(() => null);
-              const botMember = await interaction.guild.members.fetchMe();
-              if (!role || !safeShopRole(role, botMember)) {
-                return interaction.reply({ content: 'Die mit diesem Artikel verbundene Rolle ist nicht mehr verfügbar oder darf nicht vergeben werden. Informiere das Serverteam.', ephemeral: true });
-              }
-              const member = await interaction.guild.members.fetch(interaction.user.id);
-              if (member.roles.cache.has(role.id)) {
-                return interaction.reply({ content: 'Du besitzt die Rolle aus diesem Artikel bereits.', ephemeral: true });
-              }
-              await member.roles.add(role, `NAVARO Shop-Kauf: ${item.item_id}`);
-            }
+            purchaseLocks.add(purchaseKey);
 
             try {
-              const purchase = db.transaction(() => {
-                const debit = db.prepare('UPDATE economy_accounts SET balance = balance - ?, updated_at = ? WHERE guild_id = ? AND user_id = ? AND balance >= ?')
-                  .run(item.cost, now.toISOString(), guildId, interaction.user.id, item.cost);
-                if (!debit.changes) throw new Error('INSUFFICIENT_FUNDS');
+              const account = ensureAccount(guildId, interaction.user.id);
+              if (account.balance < item.cost) {
+                return interaction.reply({ content: `Du benötigst ${(item.cost - account.balance).toLocaleString('de-DE')} weitere Coins.`, ephemeral: true });
+              }
 
-                db.prepare(`
-                  INSERT INTO economy_inventory (guild_id, user_id, item_id, quantity, updated_at)
-                  VALUES (?, ?, ?, 1, ?)
-                  ON CONFLICT(guild_id, user_id, item_id) DO UPDATE SET
-                    quantity = economy_inventory.quantity + 1,
-                    updated_at = excluded.updated_at
-                `).run(guildId, interaction.user.id, item.item_id, now.toISOString());
+              let role = null;
+              if (item.role_id) {
+                role = await interaction.guild.roles.fetch(item.role_id).catch(() => null);
+                const botMember = await interaction.guild.members.fetchMe();
+                if (!role || !safeShopRole(role, botMember)) {
+                  return interaction.reply({ content: 'Die mit diesem Artikel verbundene Rolle ist nicht mehr verfügbar oder darf nicht vergeben werden. Informiere das Serverteam.', ephemeral: true });
+                }
+                const member = await interaction.guild.members.fetch(interaction.user.id);
+                if (member.roles.cache.has(role.id)) {
+                  return interaction.reply({ content: 'Du besitzt die Rolle aus diesem Artikel bereits.', ephemeral: true });
+                }
+                await member.roles.add(role, `NAVARO Shop-Kauf: ${item.item_id}`);
+              }
 
-                db.prepare('INSERT INTO economy_transactions (guild_id, user_id, action, amount, item_id, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-                  .run(guildId, interaction.user.id, 'purchase', -item.cost, item.item_id, now.toISOString());
+              try {
+                const purchase = db.transaction(() => {
+                  const debit = db.prepare('UPDATE economy_accounts SET balance = balance - ?, updated_at = ? WHERE guild_id = ? AND user_id = ? AND balance >= ?')
+                    .run(item.cost, now.toISOString(), guildId, interaction.user.id, item.cost);
+                  if (!debit.changes) throw new Error('INSUFFICIENT_FUNDS');
+
+                  db.prepare(`
+                    INSERT INTO economy_inventory (guild_id, user_id, item_id, quantity, updated_at)
+                    VALUES (?, ?, ?, 1, ?)
+                    ON CONFLICT(guild_id, user_id, item_id) DO UPDATE SET
+                      quantity = economy_inventory.quantity + 1,
+                      updated_at = excluded.updated_at
+                  `).run(guildId, interaction.user.id, item.item_id, now.toISOString());
+
+                  db.prepare('INSERT INTO economy_transactions (guild_id, user_id, action, amount, item_id, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+                    .run(guildId, interaction.user.id, 'purchase', -item.cost, item.item_id, now.toISOString());
+                });
+                purchase.immediate();
+              } catch (error) {
+                if (role) {
+                  const member = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
+                  if (member) await member.roles.remove(role, 'NAVARO Shop-Kauf wurde zurückgerollt').catch(() => {});
+                }
+                if (error.message === 'INSUFFICIENT_FUNDS') {
+                  return interaction.reply({ content: 'Dein Kontostand hat sich geändert. Du hast nicht mehr genügend Coins.', ephemeral: true });
+                }
+                throw error;
+              }
+
+              const updated = ensureAccount(guildId, interaction.user.id);
+              return interaction.reply({
+                content: `Du hast **${item.name}** für ${item.cost.toLocaleString('de-DE')} Coins gekauft. Neuer Kontostand: ${updated.balance.toLocaleString('de-DE')} Coins.`,
+                ephemeral: true
               });
-              purchase.immediate();
-            } catch (error) {
-              if (role) {
-                const member = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
-                if (member) await member.roles.remove(role, 'NAVARO Shop-Kauf wurde zurückgerollt').catch(() => {});
-              }
-              if (error.message === 'INSUFFICIENT_FUNDS') {
-                return interaction.reply({ content: 'Dein Kontostand hat sich geändert. Du hast nicht mehr genügend Coins.', ephemeral: true });
-              }
-              throw error;
+            } finally {
+              purchaseLocks.delete(purchaseKey);
             }
-
-            const updated = ensureAccount(guildId, interaction.user.id);
-            return interaction.reply({
-              content: `Du hast **${item.name}** für ${item.cost.toLocaleString('de-DE')} Coins gekauft. Neuer Kontostand: ${updated.balance.toLocaleString('de-DE')} Coins.`,
-              ephemeral: true
-            });
           }
         }
       } catch (error) {
