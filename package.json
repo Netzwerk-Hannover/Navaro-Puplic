@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node index.js",
-    "check": "node --check index.js && find src -type f -name '*.js' -print0 | xargs -0 -n1 node --check"
+    "check": "node --check index.js && find src -type f -name '*.js' -print0 | xargs -0 -n1 node --check && node scripts/check-modules.mjs"
   },
   "dependencies": {
     "discord.js": "^14.22.1",
