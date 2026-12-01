@@ -567,7 +567,7 @@ export async function handleSetupInteraction(interaction) {
       await replyError(interaction, 'Dieses Einstellungsformular ist nicht verfügbar.');
       return true;
     }
-    openModal(interaction, kind, readSettings(interaction.guildId));
+    await openModal(interaction, kind, readSettings(interaction.guildId));
     return true;
   }
 
