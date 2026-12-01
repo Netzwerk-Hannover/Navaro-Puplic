@@ -58,6 +58,72 @@ export function initializeDatabase() {
 
     CREATE INDEX IF NOT EXISTS idx_moderation_guild_created
       ON moderation_cases(guild_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS suggestions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      author_id TEXT NOT NULL,
+      channel_id TEXT NOT NULL,
+      message_id TEXT,
+      thread_id TEXT,
+      content TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_suggestions_guild_status
+      ON suggestions(guild_id, status, id DESC);
+
+    CREATE TABLE IF NOT EXISTS bug_reports (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      author_id TEXT NOT NULL,
+      channel_id TEXT NOT NULL,
+      message_id TEXT,
+      thread_id TEXT,
+      content TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'new',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_bug_reports_guild_status
+      ON bug_reports(guild_id, status, id DESC);
+
+    CREATE TABLE IF NOT EXISTS faq_entries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'Allgemein',
+      question TEXT NOT NULL,
+      answer TEXT NOT NULL,
+      created_by TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_faq_guild_category
+      ON faq_entries(guild_id, category, id DESC);
+
+    CREATE TABLE IF NOT EXISTS applications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      application_type TEXT NOT NULL,
+      answers TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      decided_by TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_applications_guild_status
+      ON applications(guild_id, status, id DESC);
+
+    CREATE TABLE IF NOT EXISTS application_sessions (
+      user_id TEXT PRIMARY KEY,
+      guild_id TEXT NOT NULL,
+      application_type TEXT NOT NULL,
+      answers TEXT NOT NULL DEFAULT '[]',
+      current_question INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+
   `);
 
   // Additive migration: preserve existing ticket records while enabling claims.
