@@ -160,9 +160,11 @@ export default {
         };
 
         try {
+          const teamPing = settings.suggestionTeamRoleId ? `<@&${settings.suggestionTeamRoleId}> Neuer Vorschlag #${id}` : undefined;
           const message = await target.send({
+            content: teamPing,
             embeds: [suggestionEmbed(interaction.guildId, record)],
-            allowedMentions: { parse: [] }
+            allowedMentions: { roles: settings.suggestionTeamRoleId ? [settings.suggestionTeamRoleId] : [] }
           });
           await message.react('👍').catch(() => {});
           await message.react('👎').catch(() => {});
