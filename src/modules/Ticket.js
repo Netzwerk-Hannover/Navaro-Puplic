@@ -57,7 +57,8 @@ function readGuildSettings(guildId) {
 
 function isStaff(interaction, settings) {
   if (interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) return true;
-  return Boolean(settings.ticketStaffRoleId && interaction.member?.roles?.cache?.has(settings.ticketStaffRoleId));
+  const roles = interaction.member?.roles;
+  return Boolean(settings.ticketStaffRoleId && (roles?.cache?.has(settings.ticketStaffRoleId) || (Array.isArray(roles) && roles.includes(settings.ticketStaffRoleId))));
 }
 
 function ticketActions(closed = false) {
@@ -182,6 +183,13 @@ export default {
           }
           if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) {
             return interaction.reply({ content: 'Du benötigst „Kanäle verwalten“.', ephemeral: true });
+          }
+          const settings = readGuildSettings(interaction.guildId);
+          if (!settings.ticketStaffRoleId || !settings.ticketLogChannelId) {
+            return interaction.reply({
+              content: 'Konfiguriere zuerst mit /ticket-config eine Ticket-Teamrolle und einen Protokollkanal. So sind private Tickets und Transkripte zuverlässig abgedeckt.',
+              ephemeral: true
+            });
           }
 
           const menu = new StringSelectMenuBuilder()
