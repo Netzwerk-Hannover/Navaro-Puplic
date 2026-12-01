@@ -16,7 +16,7 @@ for (const file of files) {
 }
 
 const moduleIds = new Set();
-const commandNames = new Set();
+const commandNames = new Set(['setup', 'help', 'modules', 'design', 'owner']);
 for (const definition of definitions) {
   if (moduleIds.has(definition.id)) throw new Error('Duplicate module id: ' + definition.id);
   moduleIds.add(definition.id);
@@ -34,7 +34,12 @@ const tables = new Set(
   db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => row.name)
 );
 if (!tables.has('moderation_cases')) throw new Error('Missing moderation_cases table');
-for (const table of ['suggestions', 'bug_reports', 'faq_entries', 'applications', 'application_sessions', 'support_requests', 'polls', 'birthdays']) {
+for (const table of [
+  'suggestions', 'bug_reports', 'faq_entries', 'applications', 'application_sessions',
+  'support_requests', 'polls', 'birthdays', 'economy_accounts', 'economy_shop_items',
+  'economy_inventory', 'economy_transactions', 'member_stats', 'rp_factions',
+  'rp_faction_members', 'rp_duty_sessions'
+]) {
   if (!tables.has(table)) throw new Error('Missing ' + table + ' table');
 }
 
