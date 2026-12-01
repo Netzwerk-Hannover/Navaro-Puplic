@@ -63,6 +63,26 @@ const configCommand = new SlashCommandBuilder()
     .setDescription('Optionale Rolle, die bei neuen Bewerbungen erwähnt wird')
     .setRequired(false));
 
+const questionsCommand = new SlashCommandBuilder()
+  .setName('application-questions')
+  .setDescription('Legt individuelle Fragen für eine Bewerbungsart fest')
+  .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+  .addStringOption((option) => option
+    .setName('art')
+    .setDescription('Bewerbungsart')
+    .setRequired(true)
+    .addChoices(
+      { name: 'Team', value: 'team' },
+      { name: 'Support', value: 'support' },
+      { name: 'Partnerschaft', value: 'partnership' },
+      { name: 'Fraktion', value: 'faction' }
+    ))
+  .addStringOption((option) => option.setName('frage1').setDescription('Erste Frage').setMaxLength(250).setRequired(true))
+  .addStringOption((option) => option.setName('frage2').setDescription('Zweite Frage').setMaxLength(250).setRequired(true))
+  .addStringOption((option) => option.setName('frage3').setDescription('Dritte Frage').setMaxLength(250).setRequired(false))
+  .addStringOption((option) => option.setName('frage4').setDescription('Vierte Frage').setMaxLength(250).setRequired(false))
+  .addStringOption((option) => option.setName('frage5').setDescription('Fünfte Frage').setMaxLength(250).setRequired(false));
+
 const reviewCommand = new SlashCommandBuilder()
   .setName('application-review')
   .setDescription('Entscheidet über eine Bewerbung')
@@ -91,6 +111,13 @@ function readSettings(guildId) {
   }
 }
 
+function getQuestions(guildId, type) {
+  const custom = readSettings(guildId).applicationQuestions?.[type];
+  return Array.isArray(custom) && custom.length >= 2
+    ? custom
+    : (applicationQuestions[type] || []);
+}
+
 async function sendApplicationLog(client, record, answers) {
   const guild = await client.guilds.fetch(record.guild_id).catch(() => null);
   if (!guild) return false;
@@ -100,7 +127,7 @@ async function sendApplicationLog(client, record, answers) {
   const channel = await guild.channels.fetch(settings.applicationLogChannelId).catch(() => null);
   if (!channel?.isTextBased() || typeof channel.send !== 'function') return false;
 
-  const questions = applicationQuestions[record.application_type] || [];
+  const questions = getQuestions(record.guild_id, record.application_type);
   const fields = questions.map((question, index) => ({
     name: question.slice(0, 256),
     value: String(answers[index] || 'Keine Antwort').slice(0, 1024),
@@ -124,12 +151,12 @@ export default {
   id: 'applications',
   name: 'Bewerbungen',
   description: 'Persistente Bewerbungsdialoge per DM mit Fragen, Teamprotokoll und Annahme/Ablehnung',
-  commands: [applyCommand.toJSON(), cancelCommand.toJSON(), configCommand.toJSON(), reviewCommand.toJSON()],
+  commands: [applyCommand.toJSON(), cancelCommand.toJSON(), configCommand.toJSON(), questionsCommand.toJSON(), reviewCommand.toJSON()],
 
   async setup(client) {
     client.on(Events.InteractionCreate, async (interaction) => {
       if (!interaction.isChatInputCommand()
-        || !['apply', 'apply-cancel', 'application-config', 'application-review'].includes(interaction.commandName)) return;
+        || !['apply', 'apply-cancel', 'application-config', 'application-questions', 'application-review'].includes(interaction.commandName)) return;
       if (!interaction.inGuild()) {
         return interaction.reply({ content: 'Nutze diesen Befehl auf dem Server, auf dem du dich bewerben möchtest.', ephemeral: true });
       }
@@ -151,6 +178,30 @@ export default {
           db.prepare('UPDATE guilds SET settings = ? WHERE guild_id = ?')
             .run(JSON.stringify(settings), interaction.guildId);
           return interaction.reply({ content: `Bewerbungsprotokoll gespeichert: ${channel}.`, ephemeral: true });
+        }
+
+        if (interaction.commandName === 'application-questions') {
+          if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
+            return interaction.reply({ content: 'Du benötigst „Server verwalten“.', ephemeral: true });
+          }
+          const type = interaction.options.getString('art', true);
+          const questions = ['frage1', 'frage2', 'frage3', 'frage4', 'frage5']
+            .map((name) => interaction.options.getString(name))
+            .filter((value) => typeof value === 'string' && value.trim())
+            .map((value) => value.trim());
+          if (questions.length < 2) {
+            return interaction.reply({ content: 'Es müssen mindestens zwei Fragen vorhanden sein.', ephemeral: true });
+          }
+          upsertGuild(interaction.guildId, interaction.guild.name);
+          const settings = readSettings(interaction.guildId);
+          settings.applicationQuestions ||= {};
+          settings.applicationQuestions[type] = questions;
+          db.prepare('UPDATE guilds SET settings = ? WHERE guild_id = ?')
+            .run(JSON.stringify(settings), interaction.guildId);
+          return interaction.reply({
+            content: `Die individuellen Fragen für ${type} wurden gespeichert (${questions.length} Fragen).`,
+            ephemeral: true
+          });
         }
 
         if (interaction.commandName === 'application-review') {
@@ -184,10 +235,13 @@ export default {
         }
 
         if (interaction.commandName === 'apply-cancel') {
-          const session = db.prepare('SELECT user_id FROM application_sessions WHERE user_id = ?')
+          const session = db.prepare('SELECT guild_id FROM application_sessions WHERE user_id = ?')
             .get(interaction.user.id);
-          if (!session) return interaction.reply({ content: 'Du hast keine laufende Bewerbung.', ephemeral: true });
-          db.prepare('DELETE FROM application_sessions WHERE user_id = ?').run(interaction.user.id);
+          if (!session || session.guild_id !== interaction.guildId) {
+            return interaction.reply({ content: 'Du hast auf diesem Server keine laufende Bewerbung.', ephemeral: true });
+          }
+          db.prepare('DELETE FROM application_sessions WHERE user_id = ? AND guild_id = ?')
+            .run(interaction.user.id, interaction.guildId);
           return interaction.reply({ content: 'Deine laufende Bewerbung wurde abgebrochen.', ephemeral: true });
         }
 
@@ -202,7 +256,7 @@ export default {
         }
 
         const type = interaction.options.getString('art', true);
-        const questions = applicationQuestions[type];
+        const questions = getQuestions(interaction.guildId, type);
         if (!questions) return interaction.reply({ content: 'Diese Bewerbungsart ist nicht verfügbar.', ephemeral: true });
 
         await interaction.deferReply({ ephemeral: true });
@@ -227,6 +281,11 @@ export default {
       }
     });
 
+    client.on(Events.GuildMemberRemove, (member) => {
+      db.prepare('DELETE FROM application_sessions WHERE guild_id = ? AND user_id = ?')
+        .run(member.guild.id, member.id);
+    });
+
     client.on(Events.MessageCreate, async (message) => {
       if (message.author.bot || message.guild) return;
       const session = db.prepare('SELECT * FROM application_sessions WHERE user_id = ?')
@@ -234,7 +293,7 @@ export default {
       if (!session) return;
 
       try {
-        const questions = applicationQuestions[session.application_type];
+        const questions = getQuestions(session.guild_id, session.application_type);
         if (!questions) {
           db.prepare('DELETE FROM application_sessions WHERE user_id = ?').run(message.author.id);
           return message.reply('Diese Bewerbungsart ist nicht mehr verfügbar. Bitte starte eine neue Bewerbung.');
