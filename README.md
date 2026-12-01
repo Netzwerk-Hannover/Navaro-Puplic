@@ -16,10 +16,10 @@ Der Host muss ein dauerhaftes Volume für `./data` bereitstellen, sonst geht die
 
 ## Implementierte Module
 
-- **Grundsystem:** servergetrennte Einstellungen, Modulaktivierung über `/setup`, Mehrseiten-Menü, `/help`, `/modules`, Owner-Sperre.
-- **Design:** `/design color`, `/design footer`, `/design timestamp`, `/design preview`; Standardfarbe `#005aff`, pro Server änderbar oder mit `/design color off` vollständig ohne Ersatzfarbe.
+- **Grundsystem:** servergetrennte Einstellungen, Modulaktivierung über `/setup`, Mehrseiten-Menü, `/help`, `/modules`, `/ping`, `/invite`, `/botinfo`, `/serverinfo`, `/userinfo` und Owner-Sperre.
+- **Design:** `/design color`, `/design footer`, `/design timestamp`, `/design thumbnail`, `/design banner`, `/design preview`; Standardfarbe `#005aff`, pro Server änderbar oder mit `/design color off` vollständig ohne Ersatzfarbe.
 - **Willkommen / Verlassen:** `/welcome-config` und `/leave-config`, Platzhalter, optionales Embed, Avatar und konfigurierbare Autorolle.
-- **Tickets:** Select-Menü, private Kanäle, Teamrolle, Übernahme, Schließen/Wiederöffnen und Transkript. Vor dem Panel müssen Teamrolle und Logkanal mit `/ticket-config` gesetzt werden.
+- **Tickets:** Select-Menü, private Kanäle, Teamrolle, Übernahme, Schließen/Wiederöffnen, Transkript und optionale 1–5-Sterne-Bewertung mit Logeintrag. Vor dem Panel müssen Teamrolle und Logkanal mit `/ticket-config` gesetzt werden.
 - **Support:** Text-Supportkanäle, Teamübernahme, Schließen, optionaler Voice-Warteraum und Team-Benachrichtigung.
 - **Moderation:** `/warn`, `/warnings`, `/timeout`, `/untimeout`, `/kick`, `/ban`, `/unban`, `/purge`, `/modlog`; persistente Fallhistorie.
 - **Verifizierung / Selfroles:** Regelbestätigung, Rollenvergabe, sichere Selfrole-Allowlist und Rollenmenüs.
@@ -39,7 +39,9 @@ Der Host muss ein dauerhaftes Volume für `./data` bereitstellen, sonst geht die
 - `/setup` aktiviert Module für den aktuellen Server. Bei mehr als 25 Modulen kann über `/setup seite:<nummer>` geblättert werden.
 - `/design color #005aff` setzt die Serverfarbe.
 - `/design color off` entfernt die Embed-Farbe vollständig. Es wird keine Ersatzfarbe gesetzt.
+- `/design thumbnail url:<https-url|off>` und `/design banner url:<https-url|off>` setzen bzw. entfernen die serverweiten Bildstandards.
 - `/design preview` zeigt das aktuell gespeicherte Design.
+- `/ping`, `/botinfo`, `/serverinfo` und `/userinfo` liefern grundlegende Status- und Informationsdaten; `/invite` erstellt den Einladungslink.
 - `/ticket-config` setzt Ticket-Kategorie, Teamrolle und Transkriptkanal; Teamrolle und Logkanal müssen vor `/ticket-panel` gesetzt sein.
 - `/modlog` setzt den Moderations-Logkanal.
 - `/support-config` setzt Support-Teamrolle, Text-Kategorie, Protokollkanal und optionalen Voice-Warteraum.
