@@ -35,7 +35,7 @@ const tables = new Set(
 );
 if (!tables.has('moderation_cases')) throw new Error('Missing moderation_cases table');
 for (const table of [
-  'suggestions', 'bug_reports', 'faq_entries', 'applications', 'application_sessions',
+  'ticket_feedback', 'suggestions', 'bug_reports', 'faq_entries', 'applications', 'application_sessions',
   'support_requests', 'polls', 'birthdays', 'economy_accounts', 'economy_shop_items',
   'economy_inventory', 'economy_transactions', 'member_stats', 'rp_factions',
   'rp_faction_members', 'rp_duty_sessions'
