@@ -272,7 +272,6 @@ export default {
 
           return interaction.update({
             content: 'Danke für deine Bewertung!',
-            embeds: interaction.message.embeds,
             components: []
           });
         }
