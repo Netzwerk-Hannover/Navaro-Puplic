@@ -16,7 +16,7 @@ for (const file of files) {
 }
 
 const moduleIds = new Set();
-const commandNames = new Set(['setup', 'help', 'modules', 'design', 'owner']);
+const commandNames = new Set(['setup', 'help', 'modules', 'design', 'owner', 'ping', 'invite', 'botinfo', 'serverinfo', 'userinfo']);
 for (const definition of definitions) {
   if (moduleIds.has(definition.id)) throw new Error('Duplicate module id: ' + definition.id);
   moduleIds.add(definition.id);
