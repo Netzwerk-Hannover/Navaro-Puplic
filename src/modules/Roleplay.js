@@ -3,7 +3,7 @@ import {
   PermissionFlagsBits,
   EmbedBuilder
 } from 'discord.js';
-import { db } from '../core/Database.js';
+import { db, getGuild, upsertGuild } from '../core/Database.js';
 import { isModuleEnabled } from '../core/ModuleManager.js';
 import { createGuildEmbed } from '../core/Embed.js';
 
@@ -62,6 +62,21 @@ const dutyTopCommand = new SlashCommandBuilder()
   .setName('dienst-top')
   .setDescription('Zeigt die längsten gespeicherten Dienstzeiten');
 
+const rulesCommand = new SlashCommandBuilder()
+  .setName('rp-rules')
+  .setDescription('Verwaltet das Roleplay-Regelwerk dieses Servers')
+  .addSubcommand((subcommand) => subcommand
+    .setName('set')
+    .setDescription('Speichert das Roleplay-Regelwerk')
+    .addStringOption((option) => option
+      .setName('text')
+      .setDescription('Regelwerktext')
+      .setMaxLength(4000)
+      .setRequired(true)))
+  .addSubcommand((subcommand) => subcommand
+    .setName('show')
+    .setDescription('Zeigt das gespeicherte Roleplay-Regelwerk'));
+
 async function fetchFaction(guildId, factionId) {
   return db.prepare('SELECT * FROM rp_factions WHERE guild_id = ? AND id = ?')
     .get(guildId, factionId);
@@ -92,12 +107,12 @@ export default {
   id: 'roleplay',
   name: 'Fraktionen & Dienst',
   description: 'Servergetrennte Fraktionsverwaltung, Mitgliederränge und persistente Dienstzeiten',
-  commands: [factionCommand.toJSON(), dutyCommand.toJSON(), dutyTopCommand.toJSON()],
+  commands: [factionCommand.toJSON(), dutyCommand.toJSON(), dutyTopCommand.toJSON(), rulesCommand.toJSON()],
 
   async setup(client) {
     client.on('interactionCreate', async (interaction) => {
       if (!interaction.isChatInputCommand()
-        || !['fraktion', 'dienst', 'dienst-top'].includes(interaction.commandName)) return;
+        || !['fraktion', 'dienst', 'dienst-top', 'rp-rules'].includes(interaction.commandName)) return;
       if (!interaction.inGuild()) {
         return interaction.reply({ content: 'Die Roleplay-Verwaltung ist nur auf einem Server verfügbar.', ephemeral: true });
       }
@@ -107,6 +122,34 @@ export default {
 
       try {
         const guildId = interaction.guildId;
+
+        if (interaction.commandName === 'rp-rules') {
+          const action = interaction.options.getSubcommand();
+          if (action === 'set') {
+            if (!canManage(interaction)) {
+              return interaction.reply({ content: 'Du benötigst „Server verwalten“, um das Regelwerk zu ändern.', ephemeral: true });
+            }
+            const text = interaction.options.getString('text', true).trim();
+            upsertGuild(guildId, interaction.guild.name);
+            const settings = (() => {
+              try { return JSON.parse(getGuild(guildId)?.settings || '{}'); } catch { return {}; }
+            })();
+            settings.rpRulesText = text;
+            db.prepare('UPDATE guilds SET settings = ? WHERE guild_id = ?')
+              .run(JSON.stringify(settings), guildId);
+            return interaction.reply({ content: 'Das Roleplay-Regelwerk wurde gespeichert.', ephemeral: true });
+          }
+
+          let rules = '';
+          try { rules = JSON.parse(getGuild(guildId)?.settings || '{}').rpRulesText || ''; } catch {}
+          if (!rules) {
+            return interaction.reply({ content: 'Für diesen Server wurde noch kein Roleplay-Regelwerk hinterlegt.', ephemeral: true });
+          }
+          return interaction.reply({
+            embeds: [factionEmbed(guildId, 'Roleplay-Regelwerk', rules)],
+            ephemeral: true
+          });
+        }
 
         if (interaction.commandName === 'fraktion') {
           const action = interaction.options.getSubcommand();
