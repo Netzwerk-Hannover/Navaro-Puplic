@@ -56,7 +56,7 @@ function readGuildSettings(guildId) {
 }
 
 function isStaff(interaction, settings) {
-  if (interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) return true;
+  if (interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) return true;
   return Boolean(settings.ticketStaffRoleId && interaction.member?.roles?.cache?.has(settings.ticketStaffRoleId));
 }
 
@@ -113,7 +113,7 @@ async function createTranscript(channel) {
 async function sendTranscript(guild, settings, ticket, channel) {
   if (!settings.ticketLogChannelId) return;
   const logChannel = await guild.channels.fetch(settings.ticketLogChannelId).catch(() => null);
-  if (!logChannel?.isTextBased() || !logChannel.isSendable()) return;
+  if (!logChannel?.isTextBased() || typeof logChannel.send !== 'function') return;
 
   const transcript = await createTranscript(channel);
   const embed = createGuildEmbed(guild.id, {
