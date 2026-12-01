@@ -140,12 +140,25 @@ export default {
                 VALUES (?, ?, ?, ?, ?, ?)
               `).run(guildId, name, roleId, leader.id, description, new Date().toISOString());
               const factionId = Number(created.lastInsertRowid);
-              db.prepare(`
-                INSERT INTO rp_faction_members (guild_id, faction_id, user_id, rank_name, joined_at)
-                VALUES (?, ?, ?, 'Leitung', ?)
-              `).run(guildId, factionId, leader.id, new Date().toISOString());
+              const alreadyHadRole = Boolean(role && leaderMember.roles.cache.has(role.id));
+              try {
+                db.prepare(`
+                  INSERT INTO rp_faction_members (guild_id, faction_id, user_id, rank_name, joined_at)
+                  VALUES (?, ?, ?, 'Leitung', ?)
+                `).run(guildId, factionId, leader.id, new Date().toISOString());
 
-              if (role) await leaderMember.roles.add(role, `NAVARO: Fraktionsleitung für ${name}`);
+                if (role && !alreadyHadRole) {
+                  await leaderMember.roles.add(role, `NAVARO: Fraktionsleitung für ${name}`);
+                }
+              } catch (error) {
+                db.prepare('DELETE FROM rp_faction_members WHERE guild_id = ? AND faction_id = ?').run(guildId, factionId);
+                db.prepare('DELETE FROM rp_factions WHERE guild_id = ? AND id = ?').run(guildId, factionId);
+                if (role && !alreadyHadRole && leaderMember.roles.cache.has(role.id)) {
+                  await leaderMember.roles.remove(role, 'NAVARO: Fraktionserstellung zurückgerollt').catch(() => {});
+                }
+                throw error;
+              }
+
               return interaction.reply({
                 content: `Fraktion **${name}** wurde erstellt. ID: #${factionId}. Leitung: <@${leader.id}>.`,
                 ephemeral: true
@@ -211,32 +224,45 @@ export default {
             const member = await interaction.guild.members.fetch(user.id).catch(() => null);
             if (!member) return interaction.reply({ content: 'Dieses Mitglied befindet sich nicht auf dem Server.', ephemeral: true });
 
+            let assignedRole = null;
+            const alreadyHadRole = Boolean(faction.role_id && member.roles.cache.has(faction.role_id));
             if (faction.role_id) {
-              const role = await interaction.guild.roles.fetch(faction.role_id).catch(() => null);
+              assignedRole = await interaction.guild.roles.fetch(faction.role_id).catch(() => null);
               const botMember = await interaction.guild.members.fetchMe();
-              if (!role || !safeFactionRole(role, botMember)) {
+              if (!assignedRole || !safeFactionRole(assignedRole, botMember)) {
                 return interaction.reply({ content: 'Die Fraktionsrolle ist nicht mehr verfügbar oder kann nicht vergeben werden.', ephemeral: true });
               }
-              await member.roles.add(role, `NAVARO: Aufnahme in ${faction.name}`);
+              if (!alreadyHadRole) await member.roles.add(assignedRole, `NAVARO: Aufnahme in ${faction.name}`);
             }
-            db.prepare(`
-              INSERT INTO rp_faction_members (guild_id, faction_id, user_id, rank_name, joined_at)
-              VALUES (?, ?, ?, ?, ?)
-              ON CONFLICT(guild_id, faction_id, user_id) DO UPDATE SET rank_name = excluded.rank_name
-            `).run(guildId, factionId, user.id, rank, new Date().toISOString());
+            try {
+              db.prepare(`
+                INSERT INTO rp_faction_members (guild_id, faction_id, user_id, rank_name, joined_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(guild_id, faction_id, user_id) DO UPDATE SET rank_name = excluded.rank_name
+              `).run(guildId, factionId, user.id, rank, new Date().toISOString());
+            } catch (error) {
+              if (assignedRole && !alreadyHadRole) {
+                await member.roles.remove(assignedRole, 'NAVARO: Fraktionsaufnahme zurückgerollt').catch(() => {});
+              }
+              throw error;
+            }
             return interaction.reply({ content: `<@${user.id}> wurde als **${rank}** zu **${faction.name}** hinzugefügt.`, ephemeral: true });
           }
 
           if (action === 'member-remove') {
             const user = interaction.options.getUser('nutzer', true);
-            const result = db.prepare('DELETE FROM rp_faction_members WHERE guild_id = ? AND faction_id = ? AND user_id = ?')
-              .run(guildId, factionId, user.id);
-            if (!result.changes) return interaction.reply({ content: 'Dieses Mitglied gehört nicht zu dieser Fraktion.', ephemeral: true });
+            const membership = db.prepare('SELECT user_id FROM rp_faction_members WHERE guild_id = ? AND faction_id = ? AND user_id = ?')
+              .get(guildId, factionId, user.id);
+            if (!membership) return interaction.reply({ content: 'Dieses Mitglied gehört nicht zu dieser Fraktion.', ephemeral: true });
             if (faction.role_id) {
               const member = await interaction.guild.members.fetch(user.id).catch(() => null);
               const role = await interaction.guild.roles.fetch(faction.role_id).catch(() => null);
-              if (member && role) await member.roles.remove(role, `NAVARO: Austritt aus ${faction.name}`).catch(() => {});
+              if (member && role && member.roles.cache.has(role.id)) {
+                await member.roles.remove(role, `NAVARO: Austritt aus ${faction.name}`);
+              }
             }
+            db.prepare('DELETE FROM rp_faction_members WHERE guild_id = ? AND faction_id = ? AND user_id = ?')
+              .run(guildId, factionId, user.id);
             return interaction.reply({ content: `<@${user.id}> wurde aus **${faction.name}** entfernt.`, ephemeral: true });
           }
         }
