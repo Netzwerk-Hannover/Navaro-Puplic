@@ -13,6 +13,8 @@ if (missing.length) throw new Error('Missing required environment variables: ' +
 
 initializeDatabase();
 
+let modulesReady = false;
+
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -43,6 +45,7 @@ client.once('ready', async () => {
   });
 
   await loadModules(client);
+  modulesReady = true;
   for (const guild of client.guilds.cache.values()) {
     await ensureSetupGuide(client, guild);
   }
@@ -51,7 +54,7 @@ client.once('ready', async () => {
 
 client.on('guildCreate', async guild => {
   await logGuildJoin(client, guild);
-  if (client.isReady()) await ensureSetupGuide(client, guild);
+  if (modulesReady) await ensureSetupGuide(client, guild);
 });
 
 client.on('guildDelete', async guild => {
