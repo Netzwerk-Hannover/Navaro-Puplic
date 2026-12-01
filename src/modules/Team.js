@@ -47,10 +47,22 @@ function isAdmin(interaction) {
   return interaction.memberPermissions?.has(PermissionFlagsBits.Administrator);
 }
 
+const restrictedPermissions = [
+  PermissionFlagsBits.Administrator,
+  PermissionFlagsBits.ManageGuild,
+  PermissionFlagsBits.ManageRoles,
+  PermissionFlagsBits.ManageChannels,
+  PermissionFlagsBits.KickMembers,
+  PermissionFlagsBits.BanMembers,
+  PermissionFlagsBits.ModerateMembers,
+  PermissionFlagsBits.ManageMessages,
+  PermissionFlagsBits.ManageWebhooks
+];
+
 function safeTeamRole(role, botMember) {
   return Boolean(role && role.id !== role.guild.id && !role.managed
     && role.position < botMember.roles.highest.position
-    && !role.permissions.has(PermissionFlagsBits.Administrator));
+    && !role.permissions.any(restrictedPermissions));
 }
 
 function roleAllowed(settings, roleId) {
