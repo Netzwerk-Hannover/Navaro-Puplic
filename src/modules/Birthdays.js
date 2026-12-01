@@ -204,7 +204,10 @@ export default {
           .all(interaction.guildId);
         const ranked = rows.map((row) => {
           let days = (Date.UTC(today.year, row.month - 1, row.day) - Date.UTC(today.year, today.month - 1, today.day)) / 86_400_000;
-          if (days < 0) days += 366;
+          if (days < 0) {
+            const yearLength = (Date.UTC(today.year + 1, 0, 1) - Date.UTC(today.year, 0, 1)) / 86_400_000;
+            days += yearLength;
+          }
           return { ...row, days };
         }).sort((a, b) => a.days - b.days).slice(0, 15);
         const embed = createGuildEmbed(interaction.guildId, {
