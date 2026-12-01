@@ -145,9 +145,6 @@ function hierarchyError(actor, target, botMember, requireManageable = true) {
     && target.roles.highest.comparePositionTo(actor.roles.highest) >= 0) {
     return 'Die höchste Rolle des Nutzers ist gleich hoch oder höher als deine Rolle.';
   }
-  if (requireManageable && botMember && !target.roles.highest.position < botMember.roles.highest.position) {
-    return 'Die Bot-Rolle muss über der höchsten Rolle des Zielnutzers stehen.';
-  }
   if (requireManageable && botMember && target.roles.highest.comparePositionTo(botMember.roles.highest) >= 0) {
     return 'Die Bot-Rolle muss über der höchsten Rolle des Zielnutzers stehen.';
   }
@@ -226,7 +223,7 @@ export default {
         const user = interaction.options.getUser('nutzer', true);
         const target = await fetchMember(interaction.guild, user.id);
         if (target) {
-          const hierarchy = hierarchyError(actor, target, interaction.guild.members.me);
+          const hierarchy = hierarchyError(actor, target, interaction.guild.members.me, !['warn', 'warnings'].includes(command));
           if (hierarchy) return interaction.editReply({ content: hierarchy });
         }
 
