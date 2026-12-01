@@ -4,6 +4,7 @@ import { getGuild } from './Database.js';
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
 function readSettings(guildId) {
+  if (!guildId) return {};
   const guild = getGuild(guildId);
   try {
     return JSON.parse(guild?.settings || '{}');
