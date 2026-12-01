@@ -51,7 +51,7 @@ client.once('ready', async () => {
 
 client.on('guildCreate', async guild => {
   await logGuildJoin(client, guild);
-  await ensureSetupGuide(client, guild);
+  if (client.isReady()) await ensureSetupGuide(client, guild);
 });
 
 client.on('guildDelete', async guild => {
