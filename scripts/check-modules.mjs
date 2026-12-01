@@ -3,6 +3,7 @@ import { db, getGuild, initializeDatabase, upsertGuild } from '../src/core/Datab
 import { isModuleEnabled, filterPublicCommands, getHiddenConfigCommandNames } from '../src/core/ModuleManager.js';
 import { handleSetupInteraction } from '../src/core/SetupDashboard.js';
 import { ensureSetupGuide } from '../src/core/SetupGuide.js';
+import { validateSetupUiBuilders } from '../src/core/SetupDashboard.js';
 
 const directory = new URL('../src/modules/', import.meta.url);
 const files = (await readdir(directory)).filter(file => file.endsWith('.js')).sort();
@@ -44,6 +45,8 @@ if (typeof handleSetupInteraction !== 'function') throw new Error('Unified /setu
 if (typeof ensureSetupGuide !== 'function') throw new Error('One-time README channel handler is missing');
 
 initializeDatabase();
+const uiCheck = validateSetupUiBuilders(definitions);
+if (uiCheck.pages !== 15 || uiCheck.modals !== 5) throw new Error('Unified setup UI validation did not cover all settings pages and modals');
 const tables = new Set(
   db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(row => row.name)
 );
@@ -74,7 +77,7 @@ try {
 
   console.log(
     'Quality checks passed: ' + definitions.length + ' modules, '
-    + commandNames.size + ' public slash commands, one unified /setup dashboard, '
+    + commandNames.size + ' public slash commands, one unified /setup dashboard (' + uiCheck.pages + ' pages, ' + uiCheck.modals + ' modals), '
     + 'one-time README handler, persistent schema and multi-server module isolation.'
   );
 } finally {
