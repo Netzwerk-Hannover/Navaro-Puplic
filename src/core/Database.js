@@ -1,16 +1,80 @@
 import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
+
 const path = process.env.DATABASE_PATH || './data/navaro.sqlite';
 mkdirSync(dirname(path), { recursive: true });
+
 export const db = new Database(path);
+
 export function initializeDatabase() {
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
-  db.exec(`CREATE TABLE IF NOT EXISTS guilds (guild_id TEXT PRIMARY KEY, name TEXT NOT NULL, joined_at TEXT NOT NULL, locked INTEGER NOT NULL DEFAULT 0, modules TEXT NOT NULL DEFAULT '[]', settings TEXT NOT NULL DEFAULT '{}');
-  CREATE TABLE IF NOT EXISTS module_settings (guild_id TEXT NOT NULL, module_id TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0, settings TEXT NOT NULL DEFAULT '{}', PRIMARY KEY (guild_id,module_id));
-  CREATE TABLE IF NOT EXISTS tickets (id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id TEXT NOT NULL, user_id TEXT NOT NULL, channel_id TEXT NOT NULL UNIQUE, reason TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('open','closed')), created_at TEXT NOT NULL, closed_at TEXT);
-  CREATE INDEX IF NOT EXISTS idx_tickets_guild_user_status ON tickets(guild_id,user_id,status);`);
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS guilds (
+      guild_id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      joined_at TEXT NOT NULL,
+      locked INTEGER NOT NULL DEFAULT 0,
+      modules TEXT NOT NULL DEFAULT '[]',
+      settings TEXT NOT NULL DEFAULT '{}'
+    );
+
+    CREATE TABLE IF NOT EXISTS module_settings (
+      guild_id TEXT NOT NULL,
+      module_id TEXT NOT NULL,
+      enabled INTEGER NOT NULL DEFAULT 0,
+      settings TEXT NOT NULL DEFAULT '{}',
+      PRIMARY KEY (guild_id, module_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS tickets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      channel_id TEXT NOT NULL UNIQUE,
+      reason TEXT NOT NULL,
+      status TEXT NOT NULL CHECK(status IN ('open', 'closed')),
+      created_at TEXT NOT NULL,
+      closed_at TEXT
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_tickets_guild_user_status
+      ON tickets(guild_id, user_id, status);
+
+    CREATE TABLE IF NOT EXISTS moderation_cases (
+      case_id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      target_id TEXT NOT NULL,
+      moderator_id TEXT NOT NULL,
+      action TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      duration_ms INTEGER,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_moderation_guild_target
+      ON moderation_cases(guild_id, target_id, case_id DESC);
+
+    CREATE INDEX IF NOT EXISTS idx_moderation_guild_created
+      ON moderation_cases(guild_id, created_at DESC);
+  `);
+
+  // Additive migration: preserve existing ticket records while enabling claims.
+  const ticketColumns = db.prepare('PRAGMA table_info(tickets)').all().map((column) => column.name);
+  if (!ticketColumns.includes('claimed_by')) {
+    db.exec('ALTER TABLE tickets ADD COLUMN claimed_by TEXT');
+  }
 }
-export function getGuild(guildId) { return db.prepare('SELECT * FROM guilds WHERE guild_id=?').get(guildId); }
-export function upsertGuild(guildId, name) { db.prepare('INSERT INTO guilds(guild_id,name,joined_at) VALUES(?,?,?) ON CONFLICT(guild_id) DO UPDATE SET name=excluded.name').run(guildId,name,new Date().toISOString()); }
+
+export function getGuild(guildId) {
+  return db.prepare('SELECT * FROM guilds WHERE guild_id = ?').get(guildId);
+}
+
+export function upsertGuild(guildId, name) {
+  db.prepare(`
+    INSERT INTO guilds (guild_id, name, joined_at)
+    VALUES (?, ?, ?)
+    ON CONFLICT(guild_id) DO UPDATE SET name = excluded.name
+  `).run(guildId, name, new Date().toISOString());
+}
