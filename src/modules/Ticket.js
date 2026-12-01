@@ -1,70 +1,412 @@
-import { SlashCommandBuilder, ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits, Events } from 'discord.js';
+import {
+  Events,
+  SlashCommandBuilder,
+  ActionRowBuilder,
+  StringSelectMenuBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ChannelType,
+  PermissionFlagsBits,
+  AttachmentBuilder
+} from 'discord.js';
 import { isModuleEnabled } from '../core/ModuleManager.js';
 import { db, upsertGuild, getGuild } from '../core/Database.js';
+import { createGuildEmbed } from '../core/Embed.js';
 
-const configCommand = new SlashCommandBuilder().setName('ticket-config').setDescription('Ticket-Kategorie konfigurieren').setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels).addChannelOption(o=>o.setName('kategorie').setDescription('Kategorie für Ticketkanäle').addChannelTypes(ChannelType.GuildCategory).setRequired(false));
-const panelCommand = new SlashCommandBuilder().setName('ticket-panel').setDescription('Erstellt ein Ticket-Auswahlmenü').setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels);
-const openTickets = new Set();
+const configCommand = new SlashCommandBuilder()
+  .setName('ticket-config')
+  .setDescription('Ticket-Kategorie, Teamrolle und Protokollkanal konfigurieren')
+  .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
+  .addChannelOption((option) => option
+    .setName('kategorie')
+    .setDescription('Kategorie für neue Tickets')
+    .addChannelTypes(ChannelType.GuildCategory)
+    .setRequired(false))
+  .addRoleOption((option) => option
+    .setName('teamrolle')
+    .setDescription('Rolle mit Zugriff auf Tickets')
+    .setRequired(false))
+  .addChannelOption((option) => option
+    .setName('logkanal')
+    .setDescription('Kanal für Ticket-Transkripte')
+    .addChannelTypes(ChannelType.GuildText)
+    .setRequired(false));
 
-function ticketCategory(guildId) {
-  const row=db.prepare('SELECT settings FROM guilds WHERE guild_id=?').get(guildId);
-  try { return JSON.parse(row?.settings || '{}').ticketCategoryId || null; } catch { return null; }
+const panelCommand = new SlashCommandBuilder()
+  .setName('ticket-panel')
+  .setDescription('Erstellt das öffentliche Ticket-Auswahlmenü')
+  .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels);
+
+const reasons = {
+  support: 'Support',
+  technical: 'Technisches Problem',
+  partnership: 'Partnerschaft',
+  application: 'Bewerbung',
+  other: 'Sonstiges'
+};
+
+const openingTickets = new Set();
+
+function readGuildSettings(guildId) {
+  try {
+    return JSON.parse(getGuild(guildId)?.settings || '{}');
+  } catch {
+    return {};
+  }
 }
-export default {
- id:'ticket', name:'Tickets', description:'Private Support-Tickets mit Auswahlmenü und Schließen-Funktion',
- commands:[panelCommand.toJSON(),configCommand.toJSON()],
- async setup(client) {
-  client.on(Events.InteractionCreate, async interaction => {
-   try {
-    if (!interaction.inGuild()) return;
-    if (interaction.isChatInputCommand() && interaction.commandName==='ticket-config') {\n      if (!isModuleEnabled(interaction.guildId,'ticket')) return interaction.reply({content:'Aktiviere zuerst das Ticket-Modul über /setup.',ephemeral:true});\n      if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) return interaction.reply({content:'Du benötigst „Kanäle verwalten“.',ephemeral:true});\n      upsertGuild(interaction.guildId,interaction.guild.name); const current=getGuild(interaction.guildId); const settings=JSON.parse(current.settings||'{}'); settings.ticketCategoryId=interaction.options.getChannel('kategorie')?.id||null; db.prepare('UPDATE guilds SET settings=? WHERE guild_id=?').run(JSON.stringify(settings),interaction.guildId);\n      return interaction.reply({content:settings.ticketCategoryId?'Ticket-Kategorie gespeichert.':'Ticket-Kategorie entfernt; neue Tickets werden ohne Kategorie erstellt.',ephemeral:true});\n    }\n    if (interaction.isChatInputCommand() && interaction.commandName==='ticket-panel') {
-      if (!isModuleEnabled(interaction.guildId,'ticket')) return interaction.reply({content:'Das Ticket-Modul ist auf diesem Server nicht aktiviert. Nutze zuerst /setup.',ephemeral:true});
-      if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) return interaction.reply({content:'Du benötigst „Kanäle verwalten“.',ephemeral:true});
-      const row=new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId('navaro:ticket:open').setPlaceholder('Ticket-Grund auswählen').addOptions(
-       {label:'Support',value:'support',description:'Allgemeine Hilfe und Fragen'},
-       {label:'Technisches Problem',value:'technical',description:'Fehler oder technische Schwierigkeiten'},
-       {label:'Sonstiges',value:'other',description:'Andere Anliegen'}
-      ));
-      return interaction.reply({content:'Wähle einen Grund, um ein privates Ticket zu eröffnen.',components:[row]});
-    }
-    if (interaction.isStringSelectMenu() && interaction.customId==='navaro:ticket:open') {
-      if (!isModuleEnabled(interaction.guildId,'ticket')) return interaction.reply({content:'Das Ticket-Modul ist nicht aktiviert.',ephemeral:true});
-      const key=`${interaction.guildId}:${interaction.user.id}`;
-      if(openTickets.has(key)) return interaction.reply({content:'Du hast bereits ein Ticket geöffnet.',ephemeral:true});
-      const existing=db.prepare('SELECT channel_id FROM tickets WHERE guild_id=? AND user_id=? AND status=\'open\'').get(interaction.guildId,interaction.user.id);
-      if(existing && interaction.guild.channels.cache.has(existing.channel_id)) return interaction.reply({content:`Du hast bereits ein Ticket: <#${existing.channel_id}>`,ephemeral:true});
-      await interaction.deferReply({ephemeral:true});
-      const safeName=interaction.user.username.toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,18)||'user';
-      const channel=await interaction.guild.channels.create({
-       name:`ticket-${safeName}`,type:ChannelType.GuildText,
-       parent:ticketCategory(interaction.guildId)||undefined,
-       topic:`NAVARO ticket | owner=${interaction.user.id} | reason=${interaction.values[0]}`,
-       permissionOverwrites:[
-        {id:interaction.guild.roles.everyone.id,deny:[PermissionFlagsBits.ViewChannel]},
-        {id:interaction.user.id,allow:[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory,PermissionFlagsBits.AttachFiles]},
-        {id:client.user.id,allow:[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ManageChannels,PermissionFlagsBits.ReadMessageHistory]}
-       ]
-      });
-      db.prepare('INSERT INTO tickets(guild_id,user_id,channel_id,reason,status,created_at) VALUES(?,?,?,?,\'open\',?)').run(interaction.guildId,interaction.user.id,channel.id,interaction.values[0],new Date().toISOString());
-      openTickets.add(key);
-      const closeRow=new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('navaro:ticket:close').setLabel('Ticket schließen').setStyle(ButtonStyle.Danger));
-      await channel.send({content:`<@${interaction.user.id}> Ticket erstellt. Beschreibe dein Anliegen bitte hier.\nGrund: **${interaction.values[0]}**`,components:[closeRow]});
-      return interaction.editReply({content:`Dein Ticket wurde erstellt: ${channel}`});
-    }
-    if (interaction.isButton() && interaction.customId==='navaro:ticket:close') {
-      if (!isModuleEnabled(interaction.guildId,'ticket')) return interaction.reply({content:'Das Ticket-Modul ist nicht aktiviert.',ephemeral:true});
-      const row=db.prepare('SELECT user_id FROM tickets WHERE guild_id=? AND channel_id=? AND status=\'open\'').get(interaction.guildId,interaction.channelId);
-      if(!row) return interaction.reply({content:'Dieses Ticket ist nicht in der Datenbank als offen registriert.',ephemeral:true});
-      if(interaction.user.id!==row.user_id && !interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) return interaction.reply({content:'Nur der Ticket-Ersteller oder ein Moderator mit „Kanäle verwalten“ kann schließen.',ephemeral:true});
-      await interaction.reply({content:'Ticket wird geschlossen…'});
-      db.prepare('UPDATE tickets SET status=\'closed\',closed_at=? WHERE guild_id=? AND channel_id=?').run(new Date().toISOString(),interaction.guildId,interaction.channelId);
-      openTickets.delete(`${interaction.guildId}:${row.user_id}`);
-      await interaction.channel.delete('NAVARO ticket closed').catch(error=>console.error('[NAVARO] Ticket channel delete failed:',error));
-    }
-   } catch(error) {
-    console.error('[NAVARO] Ticket module error:',error);
-    if(interaction.isRepliable()&&!interaction.replied&&!interaction.deferred) await interaction.reply({content:'Ticket-Aktion fehlgeschlagen. Prüfe die Bot-Berechtigungen.',ephemeral:true}).catch(()=>{});
-   }
+
+function isStaff(interaction, settings) {
+  if (interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) return true;
+  return Boolean(settings.ticketStaffRoleId && interaction.member?.roles?.cache?.has(settings.ticketStaffRoleId));
+}
+
+function ticketActions(closed = false) {
+  const row = new ActionRowBuilder();
+  if (!closed) {
+    row.addComponents(
+      new ButtonBuilder()
+        .setCustomId('navaro:ticket:claim')
+        .setLabel('Ticket übernehmen')
+        .setStyle(ButtonStyle.Primary),
+      new ButtonBuilder()
+        .setCustomId('navaro:ticket:close')
+        .setLabel('Ticket schließen')
+        .setStyle(ButtonStyle.Danger)
+    );
+  } else {
+    row.addComponents(
+      new ButtonBuilder()
+        .setCustomId('navaro:ticket:reopen')
+        .setLabel('Ticket wieder öffnen')
+        .setStyle(ButtonStyle.Success)
+    );
+  }
+  return row;
+}
+
+async function createTranscript(channel) {
+  const collected = [];
+  let before;
+  for (let page = 0; page < 10; page += 1) {
+    const batch = await channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) });
+    if (!batch.size) break;
+    collected.push(...batch.values());
+    before = batch.last().id;
+    if (batch.size < 100) break;
+  }
+
+  collected.sort((a, b) => a.createdTimestamp - b.createdTimestamp);
+  const lines = collected.map((message) => {
+    const timestamp = new Date(message.createdTimestamp).toISOString();
+    const attachments = [...message.attachments.values()].map((item) => item.url).join(' ');
+    const content = message.content || (message.embeds.length ? '[Embed]' : '');
+    return `[${timestamp}] ${message.author?.tag || 'Unbekannt'}: ${content}${attachments ? ` | Dateien: ${attachments}` : ''}`;
   });
- }
+
+  const text = lines.join('\n') || 'Keine Nachrichten im Ticket vorhanden.';
+  return new AttachmentBuilder(
+    Buffer.from(text.slice(0, 1_500_000), 'utf8'),
+    { name: `ticket-${channel.id}-transkript.txt` }
+  );
+}
+
+async function sendTranscript(guild, settings, ticket, channel) {
+  if (!settings.ticketLogChannelId) return;
+  const logChannel = await guild.channels.fetch(settings.ticketLogChannelId).catch(() => null);
+  if (!logChannel?.isTextBased() || !logChannel.isSendable()) return;
+
+  const transcript = await createTranscript(channel);
+  const embed = createGuildEmbed(guild.id, {
+    title: 'Ticket geschlossen',
+    description: `Ticket: <#${channel.id}>\nErsteller: <@${ticket.user_id}>\nGrund: **${reasons[ticket.reason] || ticket.reason}**`,
+    timestamp: true
+  });
+
+  await logChannel.send({ embeds: [embed], files: [transcript] });
+}
+
+export default {
+  id: 'ticket',
+  name: 'Tickets',
+  description: 'Private Tickets mit Auswahlmenü, Teamzugriff, Übernahme, Wiederöffnung und Transkript',
+  commands: [panelCommand.toJSON(), configCommand.toJSON()],
+
+  async setup(client) {
+    client.on(Events.InteractionCreate, async (interaction) => {
+      if (!interaction.inGuild()) return;
+
+      try {
+        if (interaction.isChatInputCommand() && interaction.commandName === 'ticket-config') {
+          if (!isModuleEnabled(interaction.guildId, 'ticket')) {
+            return interaction.reply({ content: 'Aktiviere zuerst das Ticket-Modul über /setup.', ephemeral: true });
+          }
+          if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) {
+            return interaction.reply({ content: 'Du benötigst „Kanäle verwalten“.', ephemeral: true });
+          }
+
+          const category = interaction.options.getChannel('kategorie');
+          const staffRole = interaction.options.getRole('teamrolle');
+          const logChannel = interaction.options.getChannel('logkanal');
+          if (!category && !staffRole && !logChannel) {
+            return interaction.reply({
+              content: 'Gib mindestens eine Einstellung an: Kategorie, Teamrolle oder Logkanal.',
+              ephemeral: true
+            });
+          }
+          if (staffRole && staffRole.position >= interaction.guild.members.me.roles.highest.position) {
+            return interaction.reply({
+              content: 'Die Ticket-Teamrolle muss unter der höchsten Bot-Rolle stehen.',
+              ephemeral: true
+            });
+          }
+
+          upsertGuild(interaction.guildId, interaction.guild.name);
+          const settings = readGuildSettings(interaction.guildId);
+          if (category) settings.ticketCategoryId = category.id;
+          if (staffRole) settings.ticketStaffRoleId = staffRole.id;
+          if (logChannel) settings.ticketLogChannelId = logChannel.id;
+          db.prepare('UPDATE guilds SET settings = ? WHERE guild_id = ?')
+            .run(JSON.stringify(settings), interaction.guildId);
+
+          const configured = [
+            category ? `Kategorie: ${category.name}` : null,
+            staffRole ? `Teamrolle: ${staffRole.name}` : null,
+            logChannel ? `Protokoll: ${logChannel}` : null
+          ].filter(Boolean).join('\n');
+          return interaction.reply({ content: `Ticket-Einstellungen gespeichert.\n${configured}`, ephemeral: true });
+        }
+
+        if (interaction.isChatInputCommand() && interaction.commandName === 'ticket-panel') {
+          if (!isModuleEnabled(interaction.guildId, 'ticket')) {
+            return interaction.reply({ content: 'Das Ticket-Modul ist nicht aktiviert. Nutze zuerst /setup.', ephemeral: true });
+          }
+          if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) {
+            return interaction.reply({ content: 'Du benötigst „Kanäle verwalten“.', ephemeral: true });
+          }
+
+          const menu = new StringSelectMenuBuilder()
+            .setCustomId('navaro:ticket:open')
+            .setPlaceholder('Wähle den passenden Ticket-Grund')
+            .addOptions(
+              { label: 'Support', value: 'support', description: 'Allgemeine Hilfe und Fragen' },
+              { label: 'Technisches Problem', value: 'technical', description: 'Fehler oder technische Schwierigkeiten' },
+              { label: 'Partnerschaft', value: 'partnership', description: 'Anfragen zu Partnerschaften' },
+              { label: 'Bewerbung', value: 'application', description: 'Bewerbungen und Rückfragen' },
+              { label: 'Sonstiges', value: 'other', description: 'Andere Anliegen' }
+            );
+
+          const embed = createGuildEmbed(interaction.guildId, {
+            title: 'Support-Tickets',
+            description: 'Wähle im Menü den passenden Bereich aus. Anschließend wird ein privater Kanal für dein Anliegen erstellt.'
+          });
+          await interaction.channel.send({
+            embeds: [embed],
+            components: [new ActionRowBuilder().addComponents(menu)]
+          });
+          return interaction.reply({ content: 'Das Ticket-Panel wurde erstellt.', ephemeral: true });
+        }
+
+        if (interaction.isStringSelectMenu() && interaction.customId === 'navaro:ticket:open') {
+          if (!isModuleEnabled(interaction.guildId, 'ticket')) {
+            return interaction.reply({ content: 'Das Ticket-Modul ist nicht aktiviert.', ephemeral: true });
+          }
+
+          const key = `${interaction.guildId}:${interaction.user.id}`;
+          if (openingTickets.has(key)) {
+            return interaction.reply({ content: 'Deine Ticket-Erstellung läuft bereits.', ephemeral: true });
+          }
+
+          const existing = db.prepare(
+            "SELECT channel_id FROM tickets WHERE guild_id = ? AND user_id = ? AND status = 'open' ORDER BY id DESC LIMIT 1"
+          ).get(interaction.guildId, interaction.user.id);
+
+          if (existing) {
+            const existingChannel = await interaction.guild.channels.fetch(existing.channel_id).catch(() => null);
+            if (existingChannel) {
+              return interaction.reply({ content: `Du hast bereits ein offenes Ticket: ${existingChannel}`, ephemeral: true });
+            }
+            db.prepare("UPDATE tickets SET status = 'closed', closed_at = ? WHERE channel_id = ?")
+              .run(new Date().toISOString(), existing.channel_id);
+          }
+
+          openingTickets.add(key);
+          await interaction.deferReply({ ephemeral: true });
+
+          let channel;
+          try {
+            const settings = readGuildSettings(interaction.guildId);
+            const reason = interaction.values[0];
+            const safeName = interaction.user.username.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 18) || 'user';
+            const permissionOverwrites = [
+              {
+                id: interaction.guild.roles.everyone.id,
+                deny: [PermissionFlagsBits.ViewChannel]
+              },
+              {
+                id: interaction.user.id,
+                allow: [
+                  PermissionFlagsBits.ViewChannel,
+                  PermissionFlagsBits.SendMessages,
+                  PermissionFlagsBits.ReadMessageHistory,
+                  PermissionFlagsBits.AttachFiles
+                ]
+              },
+              {
+                id: client.user.id,
+                allow: [
+                  PermissionFlagsBits.ViewChannel,
+                  PermissionFlagsBits.SendMessages,
+                  PermissionFlagsBits.ManageChannels,
+                  PermissionFlagsBits.ReadMessageHistory,
+                  PermissionFlagsBits.AttachFiles
+                ]
+              }
+            ];
+
+            if (settings.ticketStaffRoleId) {
+              permissionOverwrites.push({
+                id: settings.ticketStaffRoleId,
+                allow: [
+                  PermissionFlagsBits.ViewChannel,
+                  PermissionFlagsBits.SendMessages,
+                  PermissionFlagsBits.ReadMessageHistory,
+                  PermissionFlagsBits.AttachFiles
+                ]
+              });
+            }
+
+            channel = await interaction.guild.channels.create({
+              name: `ticket-${safeName}`,
+              type: ChannelType.GuildText,
+              parent: settings.ticketCategoryId || undefined,
+              topic: `NAVARO ticket | owner=${interaction.user.id} | reason=${reason}`,
+              permissionOverwrites
+            });
+
+            db.prepare(
+              "INSERT INTO tickets (guild_id, user_id, channel_id, reason, status, created_at) VALUES (?, ?, ?, ?, 'open', ?)"
+            ).run(interaction.guildId, interaction.user.id, channel.id, reason, new Date().toISOString());
+
+            const embed = createGuildEmbed(interaction.guildId, {
+              title: 'Ticket eröffnet',
+              description: `Hallo <@${interaction.user.id}>! Beschreibe dein Anliegen bitte möglichst genau.\n\n**Bereich:** ${reasons[reason] || reason}\n**Status:** Offen`
+            });
+            await channel.send({
+              embeds: [embed],
+              components: [ticketActions(false)],
+              allowedMentions: { users: [interaction.user.id] }
+            });
+
+            return interaction.editReply({ content: `Dein Ticket wurde erstellt: ${channel}` });
+          } catch (error) {
+            if (channel) await channel.delete('Ticket-Erstellung fehlgeschlagen').catch(() => {});
+            throw error;
+          } finally {
+            openingTickets.delete(key);
+          }
+        }
+
+        if (!interaction.isButton()) return;
+        const action = interaction.customId;
+        if (!['navaro:ticket:claim', 'navaro:ticket:close', 'navaro:ticket:reopen'].includes(action)) return;
+        if (!isModuleEnabled(interaction.guildId, 'ticket')) {
+          return interaction.reply({ content: 'Das Ticket-Modul ist nicht aktiviert.', ephemeral: true });
+        }
+
+        const ticket = db.prepare(
+          'SELECT * FROM tickets WHERE guild_id = ? AND channel_id = ? ORDER BY id DESC LIMIT 1'
+        ).get(interaction.guildId, interaction.channelId);
+        if (!ticket) {
+          return interaction.reply({ content: 'Dieser Kanal ist nicht als NAVARO-Ticket registriert.', ephemeral: true });
+        }
+
+        const settings = readGuildSettings(interaction.guildId);
+        const staff = isStaff(interaction, settings);
+
+        if (action === 'navaro:ticket:claim') {
+          if (ticket.status !== 'open') {
+            return interaction.reply({ content: 'Geschlossene Tickets können nicht übernommen werden.', ephemeral: true });
+          }
+          if (!staff) {
+            return interaction.reply({ content: 'Nur das eingestellte Ticket-Team kann Tickets übernehmen.', ephemeral: true });
+          }
+          if (ticket.claimed_by && ticket.claimed_by !== interaction.user.id) {
+            return interaction.reply({ content: `Dieses Ticket wurde bereits von <@${ticket.claimed_by}> übernommen.`, ephemeral: true });
+          }
+
+          db.prepare('UPDATE tickets SET claimed_by = ? WHERE channel_id = ?')
+            .run(interaction.user.id, interaction.channelId);
+          return interaction.reply({
+            content: `Du hast dieses Ticket übernommen. Zuständig: <@${interaction.user.id}>.`,
+            ephemeral: false,
+            allowedMentions: { users: [interaction.user.id] }
+          });
+        }
+
+        if (action === 'navaro:ticket:close') {
+          if (ticket.status !== 'open') {
+            return interaction.reply({ content: 'Dieses Ticket ist bereits geschlossen.', ephemeral: true });
+          }
+          if (interaction.user.id !== ticket.user_id && !staff) {
+            return interaction.reply({ content: 'Nur der Ticket-Ersteller oder das Ticket-Team darf schließen.', ephemeral: true });
+          }
+
+          await interaction.deferReply({ ephemeral: true });
+          try {
+            await sendTranscript(interaction.guild, settings, ticket, interaction.channel);
+          } catch (error) {
+            console.error('[NAVARO] Ticket transcript failed:', error);
+          }
+
+          db.prepare("UPDATE tickets SET status = 'closed', closed_at = ? WHERE channel_id = ?")
+            .run(new Date().toISOString(), interaction.channelId);
+          await interaction.channel.permissionOverwrites.edit(ticket.user_id, {
+            SendMessages: false
+          }).catch((error) => console.error('[NAVARO] Ticket permission update failed:', error));
+
+          await interaction.message.edit({ components: [ticketActions(true)] }).catch(() => {});
+          await interaction.channel.send({
+            embeds: [createGuildEmbed(interaction.guildId, {
+              title: 'Ticket geschlossen',
+              description: `Dieses Ticket wurde von <@${interaction.user.id}> geschlossen. Das Team kann es bei Bedarf wieder öffnen.`
+            })],
+            allowedMentions: { users: [interaction.user.id] }
+          });
+          return interaction.editReply({ content: 'Ticket geschlossen. Das Transkript wurde, sofern konfiguriert, protokolliert.' });
+        }
+
+        if (action === 'navaro:ticket:reopen') {
+          if (ticket.status !== 'closed') {
+            return interaction.reply({ content: 'Dieses Ticket ist nicht geschlossen.', ephemeral: true });
+          }
+          if (interaction.user.id !== ticket.user_id && !staff) {
+            return interaction.reply({ content: 'Nur der Ticket-Ersteller oder das Ticket-Team darf wieder öffnen.', ephemeral: true });
+          }
+
+          db.prepare("UPDATE tickets SET status = 'open', closed_at = NULL WHERE channel_id = ?")
+            .run(interaction.channelId);
+          await interaction.channel.permissionOverwrites.edit(ticket.user_id, {
+            ViewChannel: true,
+            SendMessages: true,
+            ReadMessageHistory: true
+          });
+          await interaction.message.edit({ components: [ticketActions(false)] });
+          return interaction.reply({
+            content: `Ticket wurde von <@${interaction.user.id}> wieder geöffnet.`,
+            allowedMentions: { users: [interaction.user.id] }
+          });
+        }
+      } catch (error) {
+        console.error('[NAVARO] Ticket module error:', error);
+        if (interaction.isRepliable()) {
+          const message = 'Die Ticket-Aktion ist fehlgeschlagen. Prüfe die Bot-Berechtigungen und die Ticket-Konfiguration.';
+          if (interaction.deferred) {
+            await interaction.editReply({ content: message }).catch(() => {});
+          } else if (!interaction.replied) {
+            await interaction.reply({ content: message, ephemeral: true }).catch(() => {});
+          }
+        }
+      }
+    });
+  }
 };
