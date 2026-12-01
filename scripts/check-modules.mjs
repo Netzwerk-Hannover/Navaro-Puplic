@@ -34,6 +34,9 @@ const tables = new Set(
   db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => row.name)
 );
 if (!tables.has('moderation_cases')) throw new Error('Missing moderation_cases table');
+for (const table of ['suggestions', 'bug_reports', 'faq_entries', 'applications', 'application_sessions', 'support_requests', 'polls', 'birthdays']) {
+  if (!tables.has(table)) throw new Error('Missing ' + table + ' table');
+}
 
 const ticketColumns = new Set(db.prepare('PRAGMA table_info(tickets)').all().map((column) => column.name));
 if (!ticketColumns.has('claimed_by')) throw new Error('Missing tickets.claimed_by migration');
