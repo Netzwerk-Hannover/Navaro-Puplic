@@ -350,7 +350,7 @@ function openModal(interaction, kind, settings) {
   } else if (kind === 'leave') {
     modal.addComponents(input('value', 'Nachricht · {user} und {server} möglich', settings.leaveMessage, TextInputStyle.Paragraph, true, 1800));
   } else if (kind === 'statistics') {
-    modal.addComponents(input('value', 'Vorlage · {members}, {bots}, {humans}, {boosts}', settings.statsTemplate || 'Mitglieder: {members}', TextInputStyle.Short, true, 90));
+    modal.addComponents(input('value', 'Statistik-Namensvorlage', settings.statsTemplate || 'Mitglieder: {members}', TextInputStyle.Short, true, 90));
   } else if (kind === 'birthdays') {
     modal.addComponents(input('value', 'IANA-Zeitzone', settings.birthdayTimezone || 'Europe/Berlin', TextInputStyle.Short, true, 80));
   } else if (kind === 'automod') {
