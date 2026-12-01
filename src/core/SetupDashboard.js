@@ -124,9 +124,9 @@ function dashboardEmbed(guild) {
     .setFooter({ text: 'Nur Administratoren können dieses Dashboard verwenden.' });
 }
 
-function dashboardComponents(guildId) {
+function dashboardComponents(guildId, moduleList = getModules()) {
   const active = new Set(selectedModules(guildId));
-  const modules = getModules().slice(0, 25);
+  const modules = moduleList.slice(0, 25);
   const moduleMenu = new StringSelectMenuBuilder()
     .setCustomId('navaro:setup:modules')
     .setPlaceholder('Module aktivieren oder deaktivieren')
@@ -369,6 +369,44 @@ async function replyError(interaction, content) {
   if (interaction.isRepliable() && !interaction.replied && !interaction.deferred) {
     await interaction.reply({ content, ephemeral: true }).catch(() => {});
   }
+}
+
+
+export function validateSetupUiBuilders(moduleList = getModules()) {
+  const testSettings = {
+    autoMod: { blockLinks: true, blockInvites: false, maxMentions: 5, spamLimit: 6, blockedWords: ['test'], spamTimeoutMinutes: 0 },
+    selfRoles: []
+  };
+  const rows = [
+    ...dashboardComponents('navaro-setup-builder-check', moduleList),
+    ...pages.flatMap(page => pageComponents(page.id, testSettings))
+  ];
+  for (const row of rows) {
+    const data = row.toJSON();
+    if (!Array.isArray(data.components) || data.components.length < 1 || data.components.length > 5) {
+      throw new Error('Invalid Discord action row in unified setup dashboard.');
+    }
+  }
+
+  const modalInteraction = {
+    showModal(modal) {
+      const data = modal.toJSON();
+      if (!data.components?.length || data.components.length > 5) {
+        throw new Error('Invalid modal layout in unified setup dashboard.');
+      }
+      return data;
+    }
+  };
+  for (const kind of ['welcome', 'leave', 'statistics', 'birthdays', 'automod']) {
+    openModal(modalInteraction, kind, {
+      welcomeMessage: 'Willkommen {user}',
+      leaveMessage: '{user} hat den Server verlassen',
+      statsTemplate: 'Mitglieder: {members}',
+      birthdayTimezone: 'Europe/Berlin',
+      autoMod: testSettings.autoMod
+    });
+  }
+  return { pages: pages.length, rows: rows.length, modals: 5 };
 }
 
 export async function handleSetupInteraction(interaction) {
