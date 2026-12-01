@@ -113,7 +113,7 @@ async function sendTodaysBirthdays(client) {
 
           const embed = createGuildEmbed(guild.id, {
             title: 'Alles Gute zum Geburtstag! 🎂',
-            description: `Wir wünschen <@${member.id}} einen wunderschönen Geburtstag und ein tolles neues Lebensjahr!`,
+            description: `Wir wünschen <@${member.id}> einen wunderschönen Geburtstag und ein tolles neues Lebensjahr!`,
             thumbnail: member.user.displayAvatarURL({ extension: 'png', size: 256 })
           });
           await channel.send({
