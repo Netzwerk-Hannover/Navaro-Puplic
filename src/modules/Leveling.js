@@ -64,7 +64,8 @@ function ensureStats(guildId, userId) {
 }
 
 async function announceLevelUp(guild, settings, channelId, userId, level) {
-  const targetId = settings.levelChannelId || channelId;
+  const targetId = settings.levelChannelId;
+  if (!targetId) return;
   const channel = await guild.channels.fetch(targetId).catch(() => null);
   if (!channel?.isTextBased() || typeof channel.send !== 'function') return;
   const embed = createGuildEmbed(guild.id, {
