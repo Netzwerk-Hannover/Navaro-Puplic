@@ -22,6 +22,7 @@ export async function handleCommand(client, i) {
    if(!i.guildId) return i.reply({content:'Nur auf einem Server nutzbar.',ephemeral:true});
    const guild = db.prepare('SELECT locked FROM guilds WHERE guild_id=?').get(i.guildId);
    if(guild?.locked) return i.reply({content:'Dieser Server ist für NAVARO gesperrt.',ephemeral:true});
+   if(!i.memberPermissions?.has(PermissionFlagsBits.Administrator)) return i.reply({content:'Du benötigst Administratorrechte.',ephemeral:true});
    const valid = new Set(getModules().map(m=>m.id));
    const selected = [...new Set(i.values.filter(id=>valid.has(id)))];
    upsertGuild(i.guildId,i.guild?.name || 'Unbekannter Server');
@@ -33,6 +34,8 @@ export async function handleCommand(client, i) {
   if(i.commandName==='setup') {
    if(!i.inGuild()) return i.reply({content:'Nur auf einem Server nutzbar.',ephemeral:true});
    if(!i.memberPermissions?.has(PermissionFlagsBits.Administrator)) return i.reply({content:'Du benötigst Administratorrechte.',ephemeral:true});
+   const currentGuild=db.prepare('SELECT locked FROM guilds WHERE guild_id=?').get(i.guildId);
+   if(currentGuild?.locked) return i.reply({content:'Dieser Server ist für NAVARO gesperrt.',ephemeral:true});
    upsertGuild(i.guildId,i.guild.name);
    const choices=getModules().slice(0,25).map(m=>({label:m.name.slice(0,100),value:m.id,description:(m.description||m.name).slice(0,100)}));
    if(!choices.length) return i.reply({content:'Aktuell sind keine Module verfügbar.',ephemeral:true});

@@ -10,7 +10,7 @@ const missing = required.filter((key) => !process.env[key]);
 if (missing.length) throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
 
 initializeDatabase();
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildVoiceStates], partials: [Partials.GuildMember] });
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent], partials: [Partials.GuildMember, Partials.Message, Partials.Channel] });
 
 client.once('ready', async () => {
   console.log(`[NAVARO] Logged in as ${client.user.tag}`);
