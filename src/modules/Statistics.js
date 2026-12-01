@@ -9,12 +9,17 @@ const command=new SlashCommandBuilder().setName('stats-config').setDescription('
 
 function settingsFor(id){try{return JSON.parse(getGuild(id)?.settings||'{}');}catch{return {};}}
 const pending=new Map();
+const memberCachesPrimed=new Set();
 async function updateStats(guild){
   if(!isModuleEnabled(guild.id,'statistics')) return;
   const settings=settingsFor(guild.id);
   if(!settings.statsChannelId||!settings.statsTemplate) return;
   const channel=await guild.channels.fetch(settings.statsChannelId).catch(()=>null);
   if(!channel?.isVoiceBased()||typeof channel.setName!=='function') return;
+  if(!memberCachesPrimed.has(guild.id)){
+    try{await guild.members.fetch();memberCachesPrimed.add(guild.id);}
+    catch(error){console.error('[NAVARO] Could not prime member cache for statistics:',error);}
+  }
   const members=guild.memberCount;
   const bots=guild.members.cache.filter(member=>member.user.bot).size;
   const humans=Math.max(0,members-bots);
