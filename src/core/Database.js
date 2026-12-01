@@ -144,6 +144,29 @@ export function initializeDatabase() {
     );
     CREATE INDEX IF NOT EXISTS idx_giveaways_due
       ON giveaways(status, ends_at);
+
+    CREATE TABLE IF NOT EXISTS member_stats (
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      total_xp INTEGER NOT NULL DEFAULT 0 CHECK(total_xp >= 0),
+      level INTEGER NOT NULL DEFAULT 0 CHECK(level >= 0),
+      messages INTEGER NOT NULL DEFAULT 0 CHECK(messages >= 0),
+      last_xp_at TEXT,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (guild_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_member_stats_leaderboard
+      ON member_stats(guild_id, total_xp DESC);
+
+    CREATE TABLE IF NOT EXISTS birthdays (
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      month INTEGER NOT NULL CHECK(month BETWEEN 1 AND 12),
+      day INTEGER NOT NULL CHECK(day BETWEEN 1 AND 31),
+      last_year INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (guild_id, user_id)
+    );
   `);
 
   const ticketColumns = new Set(db.prepare('PRAGMA table_info(tickets)').all().map((column) => column.name));
