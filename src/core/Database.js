@@ -145,6 +145,22 @@ export function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS idx_giveaways_due
       ON giveaways(status, ends_at);
   `);
+
+  const ticketColumns = new Set(db.prepare('PRAGMA table_info(tickets)').all().map((column) => column.name));
+  if (!ticketColumns.has('claimed_by')) {
+    db.exec('ALTER TABLE tickets ADD COLUMN claimed_by TEXT');
+  }
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS ticket_feedback (
+      guild_id TEXT NOT NULL,
+      channel_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (guild_id, channel_id)
+    );
+  `);
 }
 
 export function getGuild(guildId) {
