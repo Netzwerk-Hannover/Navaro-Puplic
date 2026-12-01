@@ -220,6 +220,44 @@ export function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS idx_member_stats_leaderboard
       ON member_stats(guild_id, total_xp DESC);
 
+    CREATE TABLE IF NOT EXISTS rp_factions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      role_id TEXT,
+      leader_id TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      UNIQUE (guild_id, name)
+    );
+    CREATE INDEX IF NOT EXISTS idx_rp_factions_guild
+      ON rp_factions(guild_id, name);
+
+    CREATE TABLE IF NOT EXISTS rp_faction_members (
+      guild_id TEXT NOT NULL,
+      faction_id INTEGER NOT NULL,
+      user_id TEXT NOT NULL,
+      rank_name TEXT NOT NULL DEFAULT 'Mitglied',
+      joined_at TEXT NOT NULL,
+      PRIMARY KEY (guild_id, faction_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_rp_faction_members_user
+      ON rp_faction_members(guild_id, user_id);
+
+    CREATE TABLE IF NOT EXISTS rp_duty_sessions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      faction_id INTEGER NOT NULL,
+      started_at TEXT NOT NULL,
+      ended_at TEXT,
+      duration_seconds INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS idx_rp_duty_sessions_open
+      ON rp_duty_sessions(guild_id, user_id, ended_at);
+    CREATE INDEX IF NOT EXISTS idx_rp_duty_sessions_leaderboard
+      ON rp_duty_sessions(guild_id, duration_seconds DESC);
+
   `);
 
   // Additive migration: preserve existing ticket records while enabling claims.
