@@ -144,7 +144,7 @@ export default {
           if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) return interaction.reply({ content: 'Du benötigst „Kanäle verwalten“.', ephemeral: true });
           const settings = settingsFor(interaction.guildId);
           if (!settings.ticketStaffRoleId || !settings.ticketLogChannelId) {
-            return interaction.reply({ content: 'Konfiguriere zuerst mit /ticket-config eine Teamrolle und einen Transkriptkanal.', ephemeral: true });
+            return interaction.reply({ content: 'Konfiguriere zuerst mit /setup unter Tickets eine Teamrolle und einen Transkriptkanal.', ephemeral: true });
           }
           const menu = new StringSelectMenuBuilder()
             .setCustomId('navaro:ticket:open')
