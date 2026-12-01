@@ -129,6 +129,32 @@ export function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS idx_support_requests_guild_user_status
       ON support_requests(guild_id, user_id, status);
 
+    CREATE TABLE IF NOT EXISTS polls (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      channel_id TEXT NOT NULL,
+      message_id TEXT NOT NULL UNIQUE,
+      created_by TEXT NOT NULL,
+      question TEXT NOT NULL,
+      options TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open', 'closed')),
+      ends_at TEXT,
+      created_at TEXT NOT NULL,
+      closed_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_polls_guild_status_ends
+      ON polls(guild_id, status, ends_at);
+
+    CREATE TABLE IF NOT EXISTS birthdays (
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      month INTEGER NOT NULL CHECK(month BETWEEN 1 AND 12),
+      day INTEGER NOT NULL CHECK(day BETWEEN 1 AND 31),
+      last_year INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (guild_id, user_id)
+    );
+
     CREATE TABLE IF NOT EXISTS application_sessions (
       user_id TEXT PRIMARY KEY,
       guild_id TEXT NOT NULL,
