@@ -33,7 +33,7 @@ const tables = new Set(
 );
 for (const table of [
   'guilds', 'tickets', 'ticket_feedback', 'moderation_cases', 'suggestions', 'reports',
-  'faq_entries', 'reminders', 'polls', 'giveaways'
+  'faq_entries', 'reminders', 'polls', 'giveaways', 'member_stats', 'birthdays'
 ]) {
   if (!tables.has(table)) throw new Error('Missing database table: ' + table);
 }
